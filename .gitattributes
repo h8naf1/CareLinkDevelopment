@@ -1,0 +1,8 @@
+# Semua file teks disimpan dengan akhir baris LF.
+# Penting untuk script .sh & nginx.conf yang dijalankan di dalam kontainer Linux,
+# walau tim bekerja di Windows (core.autocrlf=true).
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary

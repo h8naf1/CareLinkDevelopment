@@ -1,0 +1,123 @@
+name: tests
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------- Backend utama: Laravel 13 ----------
+  core-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/core-service
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          extensions: pdo_mysql, pdo_sqlite, mbstring, gd, zip, pcntl
+          tools: composer:v2
+          coverage: none
+
+      - name: Install dependensi
+        run: composer install --no-interaction --prefer-dist --no-progress
+
+      - name: Siapkan .env
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Pint (format kode)
+        run: vendor/bin/pint --test
+
+      - name: PHPStan (analisis statis)
+        run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
+
+      - name: Tes (Pest, SQLite in-memory)
+        run: php artisan test
+
+  # ---------- Backend pembantu: PHP REST API ringan ----------
+  ai-faskes-service:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/ai-faskes-service
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # v2
+        with:
+          php-version: '8.4'
+          coverage: none
+
+      - name: Cek sintaks PHP
+        run: php -l index.php
+
+      - name: Cek file JSON cadangan valid
+        run: |
+          php -r 'foreach (["fallback_p3k.json", "fallback_faskes.json"] as $f) { json_decode(file_get_contents($f), true, 512, JSON_THROW_ON_ERROR); echo "$f OK\n"; }'
+
+  # ---------- Frontend: React .jsx + Vite ----------
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install dependensi
+        run: npm ci --no-audit --no-fund
+
+      - name: Build
+        run: npm run build
+
+  # ---------- Docker: validasi compose & build image aplikasi ----------
+  docker:
+    runs-on: ubuntu-latest
+    needs: [core-service, ai-faskes-service, frontend]
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Siapkan .env dummy untuk CI
+        run: |
+          cp .env.example .env
+          sed -i 's|^APP_KEY=.*|APP_KEY=base64:Y2ktb25seS1rZXktY2ktb25seS1rZXktY2ktb25seTE=|' .env
+
+      - name: Validasi docker-compose.yml
+        run: docker compose config -q
+
+      - name: Build image (gateway, core-service, ai-faskes-service)
+        run: docker compose build api-gateway core-service ai-faskes-service

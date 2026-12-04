@@ -1,0 +1,118 @@
+{
+    "umum": {
+        "judul": "Panduan umum keadaan darurat",
+        "langkah": [
+            "Pastikan lokasi aman untuk Anda dan korban sebelum mendekat.",
+            "Hubungi 119 dan sebutkan lokasi serta kondisi korban.",
+            "Cek apakah korban sadar dan bernapas.",
+            "Jangan memindahkan korban kecuali ada bahaya di sekitarnya.",
+            "Temani korban dan pantau napasnya sampai bantuan datang."
+        ]
+    },
+    "pingsan": {
+        "judul": "Korban pingsan",
+        "langkah": [
+            "Baringkan korban telentang di tempat yang aman dan datar.",
+            "Angkat kedua kaki korban sekitar 30 cm untuk membantu aliran darah ke otak.",
+            "Longgarkan pakaian yang ketat di leher dan pinggang.",
+            "Jika korban tidak bernapas normal, hubungi 119 dan mulai CPR bila Anda terlatih.",
+            "Jika korban muntah, miringkan tubuhnya agar tidak tersedak.",
+            "Jangan memberi makan atau minum sampai korban benar-benar sadar."
+        ]
+    },
+    "perdarahan": {
+        "judul": "Perdarahan",
+        "langkah": [
+            "Gunakan sarung tangan atau plastik bersih bila ada.",
+            "Tekan luka langsung dengan kain bersih secara kuat dan terus-menerus.",
+            "Jika darah merembes, tambahkan kain di atasnya tanpa mengangkat kain pertama.",
+            "Bila memungkinkan, posisikan bagian yang luka lebih tinggi dari jantung.",
+            "Jangan mencabut benda yang menancap; tekan di sekitarnya.",
+            "Hubungi 119 bila perdarahan deras atau tidak berhenti."
+        ]
+    },
+    "luka_bakar": {
+        "judul": "Luka bakar",
+        "langkah": [
+            "Jauhkan korban dari sumber panas.",
+            "Aliri luka dengan air mengalir bersuhu biasa selama 20 menit.",
+            "Lepaskan cincin, jam, atau pakaian di sekitar luka kecuali yang menempel.",
+            "Tutup luka dengan kain bersih atau plastik wrap secara longgar.",
+            "Jangan oleskan pasta gigi, mentega, kecap, atau es.",
+            "Hubungi 119 bila luka luas, dalam, atau mengenai wajah, tangan, dan kelamin."
+        ]
+    },
+    "patah_tulang": {
+        "judul": "Dugaan patah tulang",
+        "langkah": [
+            "Jangan menggerakkan bagian yang diduga patah.",
+            "Topang bagian tersebut dengan bantal, kain, atau benda kaku sebagai bidai.",
+            "Kompres dingin yang dibungkus kain untuk mengurangi bengkak.",
+            "Jangan mencoba meluruskan tulang.",
+            "Hubungi 119, terutama bila dugaan patah di leher, punggung, atau paha."
+        ]
+    },
+    "tersedak": {
+        "judul": "Tersedak (dewasa)",
+        "langkah": [
+            "Tanyakan 'Apakah kamu tersedak?'. Jika masih bisa batuk, minta korban terus batuk.",
+            "Jika tidak bisa batuk atau bicara, berdiri di belakang korban dan condongkan tubuhnya ke depan.",
+            "Beri 5 tepukan keras di punggung di antara tulang belikat.",
+            "Jika belum keluar, lakukan 5 hentakan perut (Heimlich) di atas pusar.",
+            "Ulangi 5 tepukan dan 5 hentakan bergantian.",
+            "Jika korban tidak sadar, hubungi 119 dan mulai CPR."
+        ]
+    },
+    "serangan_jantung": {
+        "judul": "Nyeri dada / dugaan serangan jantung",
+        "langkah": [
+            "Hubungi 119 segera.",
+            "Dudukkan korban dalam posisi nyaman dan setengah duduk.",
+            "Longgarkan pakaian yang ketat dan minta korban tetap tenang.",
+            "Jangan biarkan korban berjalan atau beraktivitas.",
+            "Jika korban tidak sadar dan tidak bernapas normal, mulai CPR: tekan dada 100-120 kali per menit.",
+            "Gunakan AED bila tersedia dan ikuti instruksinya."
+        ]
+    },
+    "kejang": {
+        "judul": "Kejang",
+        "langkah": [
+            "Jauhkan benda keras atau tajam dari sekitar korban.",
+            "Lindungi kepala korban dengan alas lembut.",
+            "Jangan menahan gerakan korban dan jangan memasukkan apa pun ke mulutnya.",
+            "Catat lama kejang berlangsung.",
+            "Setelah kejang berhenti, miringkan korban ke posisi pemulihan.",
+            "Hubungi 119 bila kejang lebih dari 5 menit atau korban tidak sadar kembali."
+        ]
+    },
+    "keracunan": {
+        "judul": "Keracunan",
+        "langkah": [
+            "Hubungi 119 dan sebutkan zat yang diduga tertelan atau terhirup.",
+            "Jika karena gas atau asap, bawa korban ke udara segar bila aman.",
+            "Jangan memaksa korban muntah.",
+            "Simpan kemasan atau sisa zat untuk ditunjukkan ke petugas.",
+            "Jika korban muntah, miringkan tubuhnya agar tidak tersedak."
+        ]
+    },
+    "sesak_napas": {
+        "judul": "Sesak napas",
+        "langkah": [
+            "Dudukkan korban tegak dan sedikit condong ke depan.",
+            "Longgarkan pakaian yang ketat.",
+            "Bantu korban memakai obat semprot (inhaler) miliknya bila ada.",
+            "Ajak korban bernapas perlahan dan tetap tenang.",
+            "Hubungi 119 bila bibir membiru, sulit bicara, atau sesak makin berat."
+        ]
+    },
+    "kecelakaan_lalu_lintas": {
+        "judul": "Kecelakaan lalu lintas",
+        "langkah": [
+            "Amankan lokasi: nyalakan lampu hazard dan pasang tanda peringatan.",
+            "Hubungi 119 dan sebutkan jumlah korban.",
+            "Jangan melepas helm atau memindahkan korban kecuali ada bahaya kebakaran.",
+            "Hentikan perdarahan dengan menekan luka memakai kain bersih.",
+            "Ajak korban bicara dan pantau kesadarannya sampai bantuan datang."
+        ]
+    }
+}

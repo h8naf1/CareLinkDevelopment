@@ -1,0 +1,65 @@
+# =========================================================
+# CareLink Monorepo (Paket 2) - .gitignore
+# Pola TANPA "/" di depan berlaku di SEMUA folder
+# (root, frontend/, services/core-service/, services/ai-faskes-service/)
+# =========================================================
+
+# --- Rahasia & environment (JANGAN pernah di-commit) ---
+.env
+.env.*
+!.env.example
+auth.json
+
+# --- Dependensi (dipasang ulang lewat composer/npm) ---
+vendor/
+node_modules/
+
+# --- Hasil build Frontend (Vite) ---
+frontend/dist/
+dist/
+*.local
+
+# --- Laravel core-service: file runtime/cache ---
+services/core-service/public/build/
+services/core-service/public/hot
+services/core-service/public/storage
+services/core-service/storage/*.key
+services/core-service/storage/pail
+.phpunit.cache/
+.phpunit.result.cache
+
+# --- Log & sampah sistem ---
+*.log
+npm-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db
+
+# --- Data Docker lokal (kalau ada bind mount) ---
+docker-data/
+
+# --- Editor & tool AI ---
+.idea/
+.vscode/
+.fleet/
+.nova/
+.zed/
+.phpactor.json
+Homestead.json
+Homestead.yaml
+.agents/
+.amp/
+.claude/
+.codex/
+.cursor/
+.factory/
+.grok/
+.junie/
+.kiro/
+.pi/
+.mcp.json
+/AGENTS.md
+/CLAUDE.md
+boost.json
+opencode.json
+opencode.jsonc

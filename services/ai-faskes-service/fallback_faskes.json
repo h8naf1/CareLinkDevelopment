@@ -1,0 +1,15 @@
+{
+    "keterangan": "Data cadangan faskes Yogyakarta saat Overpass API tidak bisa diakses. Koordinat perkiraan, WAJIB diverifikasi tim sebelum demo.",
+    "faskes": [
+        { "nama": "RSUP Dr. Sardjito", "jenis": "rumah_sakit", "latitude": -7.7685, "longitude": 110.3735, "alamat": "Jl. Kesehatan No. 1, Sinduadi, Mlati, Sleman" },
+        { "nama": "RS Bethesda Yogyakarta", "jenis": "rumah_sakit", "latitude": -7.7834, "longitude": 110.3779, "alamat": "Jl. Jend. Sudirman No. 70, Kotabaru, Yogyakarta" },
+        { "nama": "RS Panti Rapih", "jenis": "rumah_sakit", "latitude": -7.7766, "longitude": 110.3773, "alamat": "Jl. Cik Di Tiro No. 30, Terban, Yogyakarta" },
+        { "nama": "RS PKU Muhammadiyah Yogyakarta", "jenis": "rumah_sakit", "latitude": -7.8006, "longitude": 110.3626, "alamat": "Jl. KH. Ahmad Dahlan No. 20, Ngupasan, Yogyakarta" },
+        { "nama": "RSUD Kota Yogyakarta", "jenis": "rumah_sakit", "latitude": -7.8257, "longitude": 110.3834, "alamat": "Jl. Ki Ageng Pemanahan No. 1-6, Sorosutan, Umbulharjo, Yogyakarta" },
+        { "nama": "RS Akademik UGM", "jenis": "rumah_sakit", "latitude": -7.7436, "longitude": 110.3457, "alamat": "Jl. Kabupaten, Kronggahan, Trihanggo, Gamping, Sleman" },
+        { "nama": "RS JIH Yogyakarta", "jenis": "rumah_sakit", "latitude": -7.7578, "longitude": 110.4030, "alamat": "Jl. Ring Road Utara No. 160, Condongcatur, Depok, Sleman" },
+        { "nama": "RSUD Sleman", "jenis": "rumah_sakit", "latitude": -7.7161, "longitude": 110.3517, "alamat": "Jl. Bhayangkara No. 48, Triharjo, Sleman" },
+        { "nama": "RS Islam Yogyakarta PDHI", "jenis": "rumah_sakit", "latitude": -7.7488, "longitude": 110.4650, "alamat": "Jl. Solo Km. 12,5, Kalasan, Sleman" },
+        { "nama": "Puskesmas Ngaglik I", "jenis": "klinik_puskesmas", "latitude": -7.7136, "longitude": 110.4067, "alamat": "Sardonoharjo, Ngaglik, Sleman (dekat kampus UII)" }
+    ]
+}

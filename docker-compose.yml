@@ -1,0 +1,213 @@
+# =========================================================
+# CareLink - 8 kontainer di jaringan carelink-net (Paket 2)
+#
+#   docker compose up -d --build                      -> 7 kontainer lokal
+#   docker compose --profile tunnel up -d             -> + cloudflared (production)
+#   docker compose --profile tools up -d phpmyadmin   -> phpMyAdmin (opsional)
+#
+# Web lokal : http://localhost:8080   (GATEWAY_PORT di .env)
+# MinIO UI  : http://localhost:9001   (MINIO_CONSOLE_PORT di .env)
+#
+# container_name sengaja = nama service, supaya perintah uji SJK
+# seperti "docker stop core-service" bisa langsung dipakai.
+# restart: unless-stopped -> kontainer yang di-docker stop TIDAK hidup sendiri.
+# =========================================================
+
+name: carelink
+
+x-laravel-env: &laravel-env
+  APP_NAME: CareLink
+  APP_ENV: ${APP_ENV:-local}
+  APP_KEY: ${APP_KEY:?Isi APP_KEY di .env (lihat .env.example)}
+  APP_DEBUG: ${APP_DEBUG:-true}
+  APP_URL: ${APP_URL:-http://localhost:8080}
+  LOG_CHANNEL: stderr
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+  DB_CONNECTION: mysql
+  DB_HOST: db-core
+  DB_PORT: 3306
+  DB_DATABASE: ${DB_CORE_DATABASE:-carelink_core}
+  DB_USERNAME: ${DB_CORE_USERNAME:-carelink}
+  DB_PASSWORD: ${DB_CORE_PASSWORD:?Isi DB_CORE_PASSWORD di .env}
+  SESSION_DRIVER: database
+  CACHE_STORE: database
+  QUEUE_CONNECTION: database
+  FILESYSTEM_DISK: s3
+  AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-carelinkminio}
+  AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:?Isi MINIO_ROOT_PASSWORD di .env}
+  AWS_DEFAULT_REGION: us-east-1
+  AWS_BUCKET: ${MINIO_BUCKET:-carelink}
+  AWS_ENDPOINT: http://minio:9000
+  AWS_URL: ${APP_URL:-http://localhost:8080}/storage/${MINIO_BUCKET:-carelink}
+  AWS_USE_PATH_STYLE_ENDPOINT: "true"
+  BROADCAST_CONNECTION: reverb
+  REVERB_APP_ID: ${REVERB_APP_ID:-carelink}
+  REVERB_APP_KEY: ${REVERB_APP_KEY:?Isi REVERB_APP_KEY di .env}
+  REVERB_APP_SECRET: ${REVERB_APP_SECRET:?Isi REVERB_APP_SECRET di .env}
+  REVERB_HOST: realtime-geo-service
+  REVERB_PORT: 8080
+  REVERB_SCHEME: http
+  REVERB_SERVER_HOST: 0.0.0.0
+  REVERB_SERVER_PORT: 8080
+  AI_FASKES_URL: http://ai-faskes-service:3000
+
+services:
+  # 1. Cloudflare Tunnel -> HTTPS publik (hanya dijalankan dengan --profile tunnel)
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    container_name: cloudflared
+    profiles: ["tunnel"]
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # 2. Nginx: pintu masuk tunggal + menyajikan build frontend React
+  api-gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+      args:
+        VITE_REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+        VITE_CARTO_API_KEY: ${VITE_CARTO_API_KEY:-}
+    image: carelink/api-gateway
+    container_name: api-gateway
+    ports:
+      - "${GATEWAY_PORT:-8080}:80"
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # 3. Laravel REST API (port 8000)
+  core-service:
+    build: ./services/core-service
+    image: carelink/core-service
+    container_name: core-service
+    environment:
+      <<: *laravel-env
+      RUN_MIGRATIONS: "true"
+    depends_on:
+      db-core:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # 4. Laravel Reverb WebSocket (port 8080) - kode & image sama dengan core-service
+  realtime-geo-service:
+    build: ./services/core-service
+    image: carelink/core-service
+    container_name: realtime-geo-service
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    environment:
+      <<: *laravel-env
+    depends_on:
+      core-service:
+        condition: service_started
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # 5. PHP REST API ringan: AI P3K + faskes (port 3000)
+  ai-faskes-service:
+    build: ./services/ai-faskes-service
+    image: carelink/ai-faskes-service
+    container_name: ai-faskes-service
+    environment:
+      DB_HOST: db-assistant
+      DB_PORT: 3306
+      DB_DATABASE: ${DB_ASSISTANT_DATABASE:-carelink_assistant}
+      DB_USERNAME: ${DB_ASSISTANT_USERNAME:-carelink}
+      DB_PASSWORD: ${DB_ASSISTANT_PASSWORD:?Isi DB_ASSISTANT_PASSWORD di .env}
+      AI_PROVIDER: ${AI_PROVIDER:-groq}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-}
+      OVERPASS_URL: ${OVERPASS_URL:-https://overpass-api.de/api/interpreter}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
+    depends_on:
+      db-assistant:
+        condition: service_healthy
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # 6. MySQL untuk core-service (6 tabel)
+  db-core:
+    image: mysql:8.0
+    container_name: db-core
+    command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
+    environment:
+      MYSQL_DATABASE: ${DB_CORE_DATABASE:-carelink_core}
+      MYSQL_USER: ${DB_CORE_USERNAME:-carelink}
+      MYSQL_PASSWORD: ${DB_CORE_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_CORE_ROOT_PASSWORD:?Isi DB_CORE_ROOT_PASSWORD di .env}
+    volumes:
+      - db_core_data:/var/lib/mysql
+    mem_limit: 512m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # 7. MySQL untuk ai-faskes-service (1 tabel panduan_ai, dibuat dari init.sql)
+  db-assistant:
+    image: mysql:8.0
+    container_name: db-assistant
+    command: ["--innodb-buffer-pool-size=64M", "--performance-schema=OFF"]
+    environment:
+      MYSQL_DATABASE: ${DB_ASSISTANT_DATABASE:-carelink_assistant}
+      MYSQL_USER: ${DB_ASSISTANT_USERNAME:-carelink}
+      MYSQL_PASSWORD: ${DB_ASSISTANT_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ASSISTANT_ROOT_PASSWORD:?Isi DB_ASSISTANT_ROOT_PASSWORD di .env}
+    volumes:
+      - db_assistant_data:/var/lib/mysql
+      - ./services/ai-faskes-service/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    mem_limit: 384m
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 20s
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # 8. MinIO object storage (S3) - dibangun dari source resmi, lihat infra/minio/Dockerfile
+  minio:
+    build: ./infra/minio
+    image: carelink/minio
+    container_name: minio
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-carelinkminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    volumes:
+      - minio_data:/data
+    ports:
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    restart: unless-stopped
+    networks: [carelink-net]
+
+  # (Opsional) phpMyAdmin untuk melihat db-core & db-assistant: docker compose --profile tools up -d phpmyadmin
+  phpmyadmin:
+    image: phpmyadmin:latest
+    container_name: phpmyadmin
+    profiles: ["tools"]
+    environment:
+      PMA_HOSTS: db-core,db-assistant
+      UPLOAD_LIMIT: 64M
+    ports:
+      - "${PHPMYADMIN_PORT:-8081}:80"
+    networks: [carelink-net]
+
+networks:
+  carelink-net:
+    name: carelink-net
+    driver: bridge
+
+volumes:
+  db_core_data:
+  db_assistant_data:
+  minio_data:

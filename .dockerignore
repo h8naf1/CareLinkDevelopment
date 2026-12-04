@@ -1,0 +1,8 @@
+# Dipakai saat build context = root repo (api-gateway)
+.git
+**/node_modules
+**/vendor
+frontend/dist
+**/.env
+**/*.log
+services/core-service/storage
