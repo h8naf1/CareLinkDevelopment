@@ -1,8 +1,143 @@
 @import "tailwindcss";
 
-/* Leaflet butuh tinggi eksplisit */
+/* Font dari desain Figma, disimpan lokal supaya tetap tampil tanpa internet (lisensi OFL). */
+@font-face {
+  font-family: 'Plus Jakarta Sans';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 200 800;
+  src: url('./assets/fonts/plus-jakarta-sans.woff2') format('woff2');
+}
+
+/*
+ * Token warna dari Figma "CareLink - UI/UX Sementara (Flow User)".
+ * Dua warna sengaja digelapkan agar teksnya lolos kontras WCAG AA (4.5:1):
+ *   darurat : Figma #EF4444 (3.8:1 dengan teks putih) -> #DC2626
+ *   waspada : Figma #D97706 (3.1:1 di atas krem)      -> #B45309
+ */
+@theme {
+  --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+
+  --color-utama: #005c55;
+  --color-utama-tua: #00453f;
+  --color-utama-muda: #ecfdf5;
+  --color-utama-garis: #c9e5dd;
+
+  --color-darurat: #dc2626;
+  --color-darurat-tua: #b91c1c;
+  --color-darurat-muda: #fef2f2;
+  --color-darurat-garis: #fecaca;
+
+  --color-waspada: #b45309;
+  --color-waspada-muda: #fffbeb;
+  --color-waspada-garis: #fcd34d;
+
+  --color-tinta: #131b2e;
+  --color-redup: #475569;
+  --color-garis: #e2e8f0;
+  --color-latar: #f8fafc;
+  --color-lembut: #f2f3ff;
+}
+
+@layer base {
+  /* Tailwind v4 memakai currentColor untuk border tanpa warna; samakan dengan garis desain */
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-garis);
+  }
+
+  a[href],
+  button,
+  select,
+  summary,
+  label[for],
+  input[type='checkbox'],
+  input[type='radio'] {
+    cursor: pointer;
+  }
+
+  :disabled {
+    cursor: not-allowed;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-utama);
+    outline-offset: 2px;
+  }
+
+  ::placeholder {
+    color: #64748b;
+    opacity: 1;
+  }
+
+  dialog::backdrop {
+    background: rgb(19 27 46 / 0.5);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* ---------- Leaflet ---------- */
+
 .leaflet-container {
   height: 100%;
   width: 100%;
-  border-radius: 0.75rem;
+  background: #eef2f7;
+  font-family: inherit;
+}
+
+.leaflet-container .leaflet-control-zoom {
+  border: 1px solid var(--color-garis);
+  border-radius: 12px;
+  overflow: hidden;
+  margin: 0 12px 12px 0;
+}
+
+.leaflet-container .leaflet-control-zoom a {
+  width: 44px;
+  height: 44px;
+  line-height: 44px;
+  font-size: 20px;
+  color: var(--color-tinta);
+}
+
+.penanda-peta {
+  display: grid;
+  place-items: center;
+  border-radius: 9999px;
+  border: 3px solid #fff;
+  color: #fff;
+  background: var(--color-utama);
+  box-shadow: 0 1px 4px rgb(19 27 46 / 0.35);
+}
+
+.penanda-peta--rs,
+.penanda-peta--korban {
+  background: var(--color-darurat);
+}
+
+.penanda-peta--terpilih {
+  outline: 3px solid var(--color-tinta);
+}
+
+.leaflet-tooltip.label-peta {
+  border: 0;
+  border-radius: 9999px;
+  padding: 3px 10px;
+  background: var(--color-tinta);
+  color: #fff;
+  font-weight: 600;
+}
+
+.leaflet-tooltip.label-peta::before {
+  display: none;
 }

@@ -1,80 +1,68 @@
 import { useState } from 'react'
-import { toast } from 'sonner'
-import { Siren } from 'lucide-react'
-import TombolSOS from '../components/TombolSOS.jsx'
-import { assistant, pesanError } from '../services/api'
-import { DISCLAIMER, PANDUAN_P3K } from '../services/fallbackData'
+import { useNavigate } from 'react-router-dom'
+import { Bandage, Droplet, Lock, TriangleAlert, Wind, Zap } from 'lucide-react'
+import { HalamanDetail } from '../components/Layout.jsx'
+import { Catatan, Kolom, LabelSimulasi, Tombol, Tombol119 } from '../components/ui.jsx'
+import { KONDISI } from '../services/fallbackData'
+import { buatPermintaan, ubahPermintaan, useSimulasi } from '../services/simulasi'
+
+const IKON = { sesak_napas: Wind, alergi_berat: TriangleAlert, gula_darah_rendah: Droplet, kejang: Zap, lainnya: Bandage }
 
 /**
- * Kerangka halaman Darurat (KB-03 & KB-05).
- * TODO (Sprint 1, Aufaa & Dzakki): kirim "Saya butuh bantuan" ke core-service
- * sesuai kontrak REST API, lalu pakai id permintaan asli untuk panduan AI.
+ * Desain 05: pilih kondisi darurat (KB-03).
+ * TODO (Sprint 1, Aufaa & Dzakki): kirim permintaan ke core-service sesuai kontrak REST API.
  */
 export default function Darurat() {
-  const [kategori, setKategori] = useState('perdarahan')
-  const [panduan, setPanduan] = useState(null)
-  const [memuat, setMemuat] = useState(false)
+  const navigate = useNavigate()
+  const { permintaan } = useSimulasi()
+  // Permintaan masih berjalan -> halaman ini dipakai untuk memperbarui kondisinya (tombol "Perbarui")
+  const aktif = permintaan?.status === 'mencari' || permintaan?.status === 'menuju' ? permintaan : null
+  const [kondisi, setKondisi] = useState(aktif?.kondisi ?? KONDISI[0].id)
+  const [catatan, setCatatan] = useState(aktif?.catatan ?? '')
 
-  async function mintaPanduan() {
-    setMemuat(true)
-    try {
-      // id_permintaan sementara = 1 sampai endpoint permintaan_bantuan tersedia
-      const { data } = await assistant.panduan({ id_permintaan: 1, kategori_kondisi: kategori })
-      setPanduan({ ...data.data, disclaimer: data.disclaimer })
-    } catch (error) {
-      // ai-faskes-service mati -> tampilkan panduan statis lokal
-      toast.error(pesanError(error))
-      const lokal = PANDUAN_P3K.find((p) => p.kategori === kategori) ?? PANDUAN_P3K[0]
-      setPanduan({ ...lokal, sumber: 'lokal', disclaimer: DISCLAIMER })
-    } finally {
-      setMemuat(false)
-    }
+  function kirim(e) {
+    e.preventDefault()
+    const isi = { kondisi, catatan: catatan.trim() }
+    if (aktif) ubahPermintaan(isi)
+    else buatPermintaan(isi)
+    navigate('/darurat/status', { replace: true })
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="flex items-center gap-2 text-xl font-bold">
-        <Siren className="text-red-600" /> Saya butuh bantuan
-      </h1>
+    <HalamanDetail judul={aktif ? 'Perbarui kondisi' : 'Minta bantuan'} kanan={<Tombol119 ringkas gaya="garisDarurat" ukuran="kecil" />}>
+      <LabelSimulasi>Belum ada penolong yang akan diberi tahu. Darurat sungguhan? Langsung telepon 119.</LabelSimulasi>
 
-      <label className="block text-sm font-medium">
-        Kategori kondisi
-        <select
-          value={kategori}
-          onChange={(e) => setKategori(e.target.value)}
-          className="mt-1 w-full rounded-lg border bg-white p-2"
-        >
-          {PANDUAN_P3K.map((p) => (
-            <option key={p.kategori} value={p.kategori}>
-              {p.judul}
-            </option>
-          ))}
-        </select>
-      </label>
+      <form onSubmit={kirim} className="space-y-6">
+        <fieldset>
+          <legend className="text-2xl font-bold">Apa yang kamu alami?</legend>
+          <p className="mt-1 text-redup">Pilih kondisi utama agar relawan siap membantu.</p>
+          <div className="mt-4 space-y-3">
+            {KONDISI.map((k) => {
+              const Ikon = IKON[k.id]
+              return (
+                <label key={k.id} className="group flex cursor-pointer items-center gap-4 rounded-2xl border-2 p-4 hover:bg-latar has-checked:border-utama has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-utama">
+                  <input type="radio" name="kondisi" value={k.id} checked={kondisi === k.id} onChange={() => setKondisi(k.id)} className="sr-only" />
+                  <span className="grid size-12 shrink-0 place-items-center rounded-xl bg-lembut group-has-checked:bg-utama group-has-checked:text-white">
+                    <Ikon size={24} aria-hidden="true" />
+                  </span>
+                  <span>
+                    <span className="block text-lg font-semibold">{k.judul}</span>
+                    <span className="block text-sm text-redup">{k.detail}</span>
+                  </span>
+                </label>
+              )
+            })}
+          </div>
+        </fieldset>
 
-      <button
-        type="button"
-        onClick={mintaPanduan}
-        disabled={memuat}
-        className="w-full rounded-xl bg-slate-800 py-3 font-semibold text-white disabled:opacity-50"
-      >
-        {memuat ? 'Memuat panduan...' : 'Tampilkan panduan P3K'}
-      </button>
+        <Kolom label="Catatan singkat (opsional)" id="catatan" maxLength={140} placeholder="Di depan perpustakaan, lantai 1" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
+        <Catatan ikon={Lock}>Penolong hanya melihat lokasi & info kesehatan yang kamu izinkan.</Catatan>
 
-      <TombolSOS className="w-full" />
-
-      {panduan && (
-        <section className="rounded-xl bg-white p-4 shadow">
-          <h2 className="font-semibold">{panduan.judul}</h2>
-          <p className="text-xs text-slate-400">Sumber: {panduan.sumber}</p>
-          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm">
-            {panduan.langkah.map((l) => (
-              <li key={l}>{l}</li>
-            ))}
-          </ol>
-          <p className="mt-3 rounded bg-amber-50 p-2 text-xs text-amber-800">{panduan.disclaimer}</p>
-        </section>
-      )}
-    </div>
+        <div className="space-y-3">
+          <Tombol type="submit" gaya="darurat" className="w-full">{aktif ? 'Simpan perubahan' : 'Aktifkan status bantuan'}</Tombol>
+          <Tombol119 gaya="garisDarurat" className="w-full" />
+        </div>
+      </form>
+    </HalamanDetail>
   )
 }

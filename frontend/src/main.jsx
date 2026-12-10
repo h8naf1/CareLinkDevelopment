@@ -10,7 +10,8 @@ createRoot(document.getElementById('root')).render(
   <StrictMode>
     <BrowserRouter>
       <App />
-      <Toaster richColors position="top-center" />
+      {/* Di atas navigasi bawah, supaya tidak menutupi header dan peringatan */}
+      <Toaster richColors duration={2500} visibleToasts={1} position="bottom-center" offset={96} mobileOffset={{ bottom: 96 }} style={{ '--success-text': '#00453f' }} />
     </BrowserRouter>
   </StrictMode>,
 )

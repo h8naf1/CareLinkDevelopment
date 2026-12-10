@@ -1,73 +1,78 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
-import { HeartPulse } from 'lucide-react'
-import { api, auth, pesanError } from '../services/api'
+import { Info, Plus } from 'lucide-react'
+import { Catatan, Kolom, KolomSandi, LabelSimulasi, Tombol } from '../components/ui.jsx'
+import { masuk } from '../services/simulasi'
 
 /**
- * Kerangka Login (KB-01).
- * TODO (Sprint 1): sesuaikan endpoint & bentuk respons dengan kontrak REST API
- * (rencana: POST /api/login -> { token, user }).
+ * Desain 01: Masuk (KB-01).
+ * TODO (Sprint 1): ganti masuk() dengan POST /api/login -> { token, user }, simpan token
+ * lewat auth.simpanToken() di services/api.js, lalu hapus <LabelSimulasi />.
  */
 export default function Login() {
   const navigate = useNavigate()
-  const [form, setForm] = useState({ email: '', password: '' })
-  const [memuat, setMemuat] = useState(false)
+  const [email, setEmail] = useState('')
+  const [ingat, setIngat] = useState(true)
 
-  async function kirim(e) {
+  function kirim(e) {
     e.preventDefault()
-    setMemuat(true)
-    try {
-      const { data } = await api.post('/login', form)
-      auth.simpanToken(data.token)
-      toast.success('Berhasil masuk')
-      navigate('/')
-    } catch (error) {
-      toast.error(pesanError(error))
-    } finally {
-      setMemuat(false)
-    }
+    masuk({ email: email.trim(), ingat })
+    toast.success('Berhasil masuk (simulasi)')
+    navigate('/')
   }
 
   return (
-    <div className="mx-auto flex min-h-screen max-w-sm flex-col justify-center p-6">
-      <HeartPulse className="mx-auto text-red-600" size={40} />
-      <h1 className="mt-2 text-center text-2xl font-bold">Masuk ke CareLink</h1>
+    <main className="mx-auto flex min-h-dvh w-full max-w-lg flex-col gap-6 bg-white px-6 py-12 sm:border-x">
+      <div className="text-center">
+        <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-utama text-white">
+          <Plus size={30} strokeWidth={3} aria-hidden="true" />
+        </span>
+        <h1 className="mt-4 text-3xl font-extrabold">CareLink</h1>
+        <p className="text-redup">Bantuan pertama dari orang di sekitarmu</p>
+      </div>
 
-      <form onSubmit={kirim} className="mt-6 space-y-3">
-        <input
-          type="email"
-          required
-          placeholder="Email"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-          className="w-full rounded-lg border p-3"
-        />
-        <input
-          type="password"
-          required
-          placeholder="Kata sandi"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-          className="w-full rounded-lg border p-3"
-        />
-        <button
-          disabled={memuat}
-          className="w-full rounded-lg bg-red-600 py-3 font-semibold text-white disabled:opacity-50"
-        >
-          {memuat ? 'Memproses...' : 'Masuk'}
-        </button>
+      <LabelSimulasi>Server akun belum ada, jadi kata sandi tidak diperiksa dan tidak disimpan. Jangan pakai kata sandi aslimu.</LabelSimulasi>
+
+      <form onSubmit={kirim} className="space-y-5">
+        <Kolom label="Email" id="email" type="email" required autoComplete="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
+        <KolomSandi id="sandi" required autoComplete="off" />
+        <div className="flex items-center justify-between gap-3">
+          <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
+            <input type="checkbox" checked={ingat} onChange={(e) => setIngat(e.target.checked)} className="size-5 accent-utama" />
+            Ingat saya
+          </label>
+          <span className="text-right text-sm text-redup">Lupa kata sandi: segera hadir</span>
+        </div>
+        <Tombol type="submit" className="w-full">Masuk ke Akun</Tombol>
       </form>
 
-      <p className="mt-4 text-center text-sm">
+      <div className="flex items-center gap-3 text-sm text-redup before:h-px before:flex-1 before:bg-garis after:h-px after:flex-1 after:bg-garis">atau masuk dengan</div>
+
+      <button type="button" disabled className="flex min-h-12 items-center justify-center gap-3 rounded-xl bg-lembut px-4 font-semibold text-redup">
+        <LogoGoogle /> Google (segera hadir)
+      </button>
+
+      <p className="text-center text-redup">
         Belum punya akun?{' '}
-        <Link to="/register" className="font-semibold text-red-600">
-          Daftar
-        </Link>
+        <Link to="/register" className="inline-flex min-h-11 items-center font-semibold text-utama underline">Daftar sekarang</Link>
       </p>
-      <Link to="/panduan-119" className="mt-6 text-center text-sm text-slate-500 underline">
-        Darurat? Buka panduan & telepon 119 tanpa login
-      </Link>
-    </div>
+
+      <Catatan warna="kuning" ikon={Info}>
+        CareLink tidak menggantikan layanan darurat resmi. Untuk kondisi berat, telepon 119.{' '}
+        <Link to="/panduan-119" className="font-semibold underline">Buka panduan darurat tanpa masuk</Link>
+      </Catatan>
+    </main>
+  )
+}
+
+function LogoGoogle() {
+  return (
+    <svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true">
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.2C12.4 13.7 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.1 5.3-4.6 7l7.6 5.9c4.4-4.1 6.7-10.1 6.7-17.4z" />
+      <path fill="#FBBC05" d="M10.5 28.6c-.5-1.5-.8-3-.8-4.6s.3-3.1.8-4.6l-7.9-6.2C.9 16.5 0 20.1 0 24s.9 7.500 2.600 10.800l7.900-6.200z" />
+      <path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.600-5.900c-2.100 1.400-4.900 2.300-8.300 2.300-6.300 0-11.600-4.200-13.500-10l-7.900 6.200C6.500 42.600 14.600 48 24 48z" />
+    </svg>
   )
 }

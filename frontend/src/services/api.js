@@ -33,6 +33,7 @@ api.interceptors.response.use(
 export const auth = {
   simpanToken: (token) => localStorage.setItem(TOKEN_KEY, token),
   hapusToken: () => localStorage.removeItem(TOKEN_KEY),
+  token: () => localStorage.getItem(TOKEN_KEY),
   sudahLogin: () => Boolean(localStorage.getItem(TOKEN_KEY)),
 }
 
