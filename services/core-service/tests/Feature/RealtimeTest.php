@@ -4,6 +4,7 @@ use App\Events\PermintaanDibuat;
 use App\Events\ResponPenolongDiperbarui;
 use App\Events\StatusPermintaanBerubah;
 use App\Models\PermintaanBantuan;
+use App\Models\ResponPenolong;
 use App\Models\User;
 use Database\Seeders\KategoriDaruratSeeder;
 use Illuminate\Support\Facades\Broadcast;
@@ -12,7 +13,7 @@ use Laravel\Sanctum\Sanctum;
 
 beforeEach(fn () => $this->seed(KategoriDaruratSeeder::class));
 
-test('SOS menyiarkan PermintaanDibuat ke channel publik darurat', function () {
+test('SOS menyiarkan PermintaanDibuat ke channel privat darurat (A1)', function () {
     Event::fake([PermintaanDibuat::class]);
 
     $id = buatSos(User::factory()->create());
@@ -20,8 +21,27 @@ test('SOS menyiarkan PermintaanDibuat ke channel publik darurat', function () {
     Event::assertDispatched(PermintaanDibuat::class, function (PermintaanDibuat $e) use ($id) {
         return $e->permintaan->id === $id
             && $e->broadcastAs() === 'permintaan.dibuat'
-            && $e->broadcastOn()[0]->name === 'darurat';
+            && $e->broadcastOn()[0]->name === 'private-darurat';
     });
+});
+
+test('StatusPermintaanBerubah dikirim ke private-darurat dan private-permintaan.{id} (A1)', function () {
+    $id = buatSos(User::factory()->create());
+
+    $channel = array_map(
+        fn ($c) => $c->name,
+        (new StatusPermintaanBerubah(PermintaanBantuan::findOrFail($id)))->broadcastOn()
+    );
+
+    expect($channel)->toBe(['private-darurat', "private-permintaan.{$id}"]);
+});
+
+test('izin channel darurat: semua user login boleh, tamu ditolak 401 (A1)', function () {
+    $izin = Broadcast::driver()->getChannels()['darurat'];
+    expect($izin(User::factory()->create()))->toBeTrue();
+
+    $this->postJson('/api/broadcasting/auth', ['socket_id' => '1234.5678', 'channel_name' => 'private-darurat'])
+        ->assertUnauthorized();
 });
 
 test('isi PermintaanDibuat tidak memuat data pribadi korban', function () {
@@ -33,8 +53,19 @@ test('isi PermintaanDibuat tidak memuat data pribadi korban', function () {
     expect($isi)->toHaveKeys(['id', 'kategori', 'latitude', 'longitude', 'status', 'waktu_mulai'])
         ->not->toHaveKey('user_id')
         ->not->toHaveKey('catatan_singkat')
-        ->and($isi['kategori'])->toBe(['nama' => 'Pingsan', 'ikon' => 'ico_pingsan.svg'])
+        ->and($isi['kategori'])->toBe(['nama_kategori' => 'Pingsan', 'ikon' => 'ico_pingsan.svg'])
         ->and(json_encode($isi))->not->toContain('Tahta')->not->toContain('0812000005')->not->toContain('RAHASIA');
+});
+
+test('isi ResponPenolongDiperbarui memakai penolong.name seperti REST (A6)', function () {
+    $id = buatSos(User::factory()->create());
+    $penolong = User::factory()->create(['name' => 'Doni']);
+    $responId = responSos($penolong, $id);
+
+    $isi = (new ResponPenolongDiperbarui(ResponPenolong::findOrFail($responId)))->broadcastWith();
+
+    expect($isi['penolong'])->toBe(['id' => $penolong->id, 'name' => 'Doni'])
+        ->and($isi)->toHaveKeys(['id', 'latitude_penolong', 'longitude_penolong', 'status_respon']);
 });
 
 test('respon, PATCH, dan selesai menyiarkan event yang sesuai', function () {

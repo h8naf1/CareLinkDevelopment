@@ -3,12 +3,13 @@
 namespace App\Events;
 
 use App\Models\PermintaanBantuan;
-use Illuminate\Broadcasting\Channel;
+use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
 use Illuminate\Foundation\Events\Dispatchable;
 
 /**
- * SOS baru, disiarkan ke channel publik "darurat".
+ * SOS baru, disiarkan ke channel privat "darurat" (semua user yang login, kontrak A1),
+ * supaya koordinat orang yang minta tolong tidak bisa dipantau tanpa login.
  * ShouldBroadcastNow: langsung dikirim, tidak lewat queue (tidak ada queue worker di Docker).
  */
 class PermintaanDibuat implements ShouldBroadcastNow
@@ -17,10 +18,10 @@ class PermintaanDibuat implements ShouldBroadcastNow
 
     public function __construct(public PermintaanBantuan $permintaan) {}
 
-    /** @return array<int, Channel> */
+    /** @return array<int, PrivateChannel> */
     public function broadcastOn(): array
     {
-        return [new Channel('darurat')];
+        return [new PrivateChannel('darurat')];
     }
 
     public function broadcastAs(): string
@@ -29,7 +30,8 @@ class PermintaanDibuat implements ShouldBroadcastNow
     }
 
     /**
-     * Channel publik: tanpa user_id, nama, telepon, maupun catatan korban.
+     * Dikirim ke semua user login: tanpa user_id, nama, telepon, maupun catatan korban.
+     * Nama field sama dengan REST (nama_kategori), kontrak A6.
      *
      * @return array<string, mixed>
      */
@@ -42,7 +44,7 @@ class PermintaanDibuat implements ShouldBroadcastNow
         return [
             'id' => $p->id,
             'kategori' => [
-                'nama' => $kategori?->nama_kategori,
+                'nama_kategori' => $kategori?->nama_kategori,
                 'ikon' => $kategori?->ikon,
             ],
             'latitude' => $p->latitude,

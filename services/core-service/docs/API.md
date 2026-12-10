@@ -73,6 +73,7 @@ Error validasi (422) menambahkan `errors`, berisi pesan per kolom. Bagian ini co
 | POST | `/login` | | siapa saja (maks. 5 percobaan per menit) |
 | POST | `/logout` | 🔒 | pemilik token |
 | GET | `/me` | 🔒 | pemilik token |
+| PATCH | `/me/pengaturan` | 🔒 | pemilik token |
 | GET | `/kategori-darurat` | | siapa saja |
 | GET | `/profil-kesehatan` | 🔒 | pemilik profil |
 | PUT | `/profil-kesehatan` | 🔒 | pemilik profil |
@@ -81,10 +82,11 @@ Error validasi (422) menambahkan `errors`, berisi pesan per kolom. Bagian ini co
 | PUT/PATCH | `/kontak-darurat/{id}` | 🔒 | pemilik kontak |
 | DELETE | `/kontak-darurat/{id}` | 🔒 | pemilik kontak |
 | POST | `/permintaan` | 🔒 | user login (tombol SOS) |
+| GET | `/permintaan/aktif` | 🔒 | user login (SOS aktif miliknya sendiri) |
 | GET | `/permintaan/sekitar` | 🔒 | user login (calon penolong) |
 | GET | `/permintaan/{id}` | 🔒 | korban atau penolongnya |
 | POST | `/permintaan/{id}/batal` | 🔒 | korban |
-| POST | `/permintaan/{id}/selesai` | 🔒 | korban |
+| POST | `/permintaan/{id}/selesai` | 🔒 | korban atau penolong yang sudah merespons |
 | POST | `/permintaan/{id}/respon` | 🔒 | user login, bukan korban ("Saya bantu") |
 | GET | `/permintaan/{id}/profil-korban` | 🔒 | penolong yang sudah merespons, selama permintaan aktif |
 | PATCH | `/respon/{id}` | 🔒 | penolong pemilik respon |
@@ -141,6 +143,17 @@ Field wajib: `name` (maks. 100), `email` (maks. 100, unik), `password` (min. 8),
 ### GET `/me` 🔒
 
 **200**: objek `user`, sama seperti di `/login`. Pakai `role` untuk menentukan halaman admin (`"admin"`) atau user (`"user"`).
+
+### PATCH `/me/pengaturan` 🔒
+
+Mengubah saklar izin. Semua field opsional, cukup kirim yang berubah: `izin_lokasi`, `izin_notifikasi`, `tampilkan_pin` (boolean).
+
+```json
+{"izin_lokasi": true, "tampilkan_pin": false}
+```
+
+**200**: objek `user` terbaru, sama seperti `/me`. Field lain (mis. `name`, `role`) diabaikan kalau ikut dikirim.
+**422**: `{"message": "Izin lokasi harus bernilai benar atau salah.", "errors": {"izin_lokasi": ["Izin lokasi harus bernilai benar atau salah."]}}`
 
 ---
 
@@ -317,15 +330,26 @@ Untuk korban dan penolongnya. Isinya permintaan lengkap, `kategori`, dan daftar 
 
 Endpoint ini juga bisa dipakai untuk **polling** (misalnya setiap 5 detik) kalau koneksi realtime terputus.
 
+### GET `/permintaan/aktif` 🔒 (memulihkan layar SOS)
+
+SOS aktif (`diminta` atau `penolong_menuju`) milik user yang login. Panggil saat aplikasi dibuka atau setelah refresh, untuk menentukan apakah layar SOS perlu ditampilkan lagi.
+
+**200**: bentuknya sama persis dengan `GET /permintaan/{id}` (dengan `kategori` dan `respon`).
+**404** `{"message": "Tidak ada permintaan aktif."}`: ini kondisi **normal** (user sedang tidak SOS), jangan ditampilkan sebagai error.
+
+> Hanya untuk SOS milik sendiri. Penolong yang sedang membantu orang lain tetap mendapat 404; simpan `permintaan_id` dari balasan `POST /permintaan/{id}/respon` untuk memulihkan layarnya.
+
 ### POST `/permintaan/{id}/batal` 🔒 (korban)
 
 Tanpa body. **200**: permintaan dengan `"status": "dibatalkan"` dan `waktu_selesai` terisi.
 **403** "Bukan permintaan Anda." · **409** "Permintaan ini sudah tidak aktif."
 
-### POST `/permintaan/{id}/selesai` 🔒 (korban)
+### POST `/permintaan/{id}/selesai` 🔒 (korban atau penolong)
+
+Boleh ditekan **korban** atau **penolong yang sudah merespons**, karena korban yang pingsan tidak bisa menutup SOS sendiri. Satu penolong mana pun sudah cukup untuk menutup SOS.
 
 Tanpa body. **200**: permintaan dengan `"status": "selesai"`, `waktu_selesai` terisi, dan array `respon` yang semuanya `"status_respon": "selesai"`.
-**403** "Bukan permintaan Anda." · **409** "Permintaan ini sudah tidak aktif."
+**403** "Anda tidak terlibat dalam permintaan ini." · **409** "Permintaan ini sudah tidak aktif." (misalnya pihak lain sudah lebih dulu menekan selesai)
 
 ### POST `/permintaan/{id}/respon` 🔒 (tombol "Saya bantu")
 
@@ -369,11 +393,13 @@ Data medis korban untuk penolong. Hanya bisa dibuka oleh penolong **yang sudah m
 ```json
 {
   "nama": "Tahta",
+  "no_telepon": "0812000005",
   "profil": {"golongan_darah": "O", "riwayat_penyakit": "Alergi dingin"},
   "kontak_darurat": [{"nama_kontak": "Pak Hendra", "hubungan": "Paman", "nomor_telepon": "0813000005"}]
 }
 ```
 
+- `no_telepon` korban selalu ikut, supaya penolong bisa menelepon korban.
 - Kunci di `profil` hanya muncul kalau diizinkan korban. Kemungkinan kuncinya: `golongan_darah`, `alergi`, `riwayat_penyakit`, `obat_rutin`, `dokumen_medis_path`. Jangan berasumsi semua kunci ada.
 - `profil` bernilai `null` kalau korban belum mengisi profil kesehatan.
 - `kontak_darurat` hanya berisi kontak dengan `bagikan_saat_darurat = true`.
@@ -392,7 +418,7 @@ Data medis korban untuk penolong. Hanya bisa dibuka oleh penolong **yang sudah m
 
 | Channel | Jenis | Di Echo | Siapa yang boleh |
 |---|---|---|---|
-| `darurat` | publik | `echo.channel('darurat')` | siapa saja |
+| `darurat` | privat | `echo.private('darurat')` | semua user yang login (tamu ditolak 401) |
 | `permintaan.{id}` | privat | `echo.private(\`permintaan.${id}\`)` | korban dan penolong yang sudah merespons permintaan itu |
 
 ### Event
@@ -403,26 +429,29 @@ Data medis korban untuk penolong. Hanya bisa dibuka oleh penolong **yang sudah m
 | `.permintaan.status` | `darurat` dan `permintaan.{id}` | status berubah ke `penolong_menuju`, `selesai`, atau `dibatalkan` |
 | `.respon.diperbarui` | `permintaan.{id}` | penolong baru merespons, atau penolong memperbarui posisi/status |
 
-Contoh isi (diambil dari log uji):
+Contoh isi. Nama field sama dengan balasan REST (`nama_kategori`, `name`), jadi komponen yang sama bisa dipakai untuk data REST dan event:
 
 ```json
 // .permintaan.dibuat (tanpa nama, telepon, maupun catatan korban)
-{"id": 7, "kategori": {"nama": "Sesak Napas", "ikon": "ico_sesak.svg"}, "latitude": -7.6865, "longitude": 110.4161, "status": "diminta", "waktu_mulai": "2026-12-10T15:35:33.000000Z", "socket": null}
+{"id": 7, "kategori": {"nama_kategori": "Sesak Napas", "ikon": "ico_sesak.svg"}, "latitude": -7.6865, "longitude": 110.4161, "status": "diminta", "waktu_mulai": "2026-12-10T15:35:33.000000Z", "socket": null}
 
 // .permintaan.status
 {"id": 7, "status": "selesai", "waktu_selesai": "2026-12-10T15:35:34.000000Z", "socket": null}
 
 // .respon.diperbarui
-{"id": 9, "penolong": {"id": 2, "nama": "Aufaa"}, "latitude_penolong": -7.6866, "longitude_penolong": 110.416, "status_respon": "tiba", "socket": null}
+{"id": 9, "penolong": {"id": 2, "name": "Aufaa"}, "latitude_penolong": -7.6866, "longitude_penolong": 110.416, "status_respon": "tiba", "socket": null}
 ```
 
 `socket` adalah field bawaan Laravel dan bisa diabaikan.
+
+- `.permintaan.dibuat` dikirim ke **semua** user yang login, tanpa disaring jarak, termasuk ke korban sendiri. Frontend yang menghitung jarak dan hanya menampilkan SOS dalam radius pengaturan user.
+- Karena `darurat` sekarang privat, berlangganan hanya bisa **setelah login**. Panggil `resetEcho()` saat login dan logout.
 
 ### Contoh pemakaian
 
 ```js
 // Peta calon penolong: tambah pin saat ada SOS baru, hapus pin saat tidak aktif lagi
-echo.channel('darurat')
+echo.private('darurat')
   .listen('.permintaan.dibuat', (e) => tambahPin(e))
   .listen('.permintaan.status', (e) => {
     if (e.status === 'selesai' || e.status === 'dibatalkan') hapusPin(e.id)

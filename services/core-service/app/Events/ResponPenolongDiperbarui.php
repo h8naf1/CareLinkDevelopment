@@ -39,7 +39,8 @@ class ResponPenolongDiperbarui implements ShouldBroadcastNow
             'id' => $r->id,
             'penolong' => [
                 'id' => $penolong?->id,
-                'nama' => $penolong?->name,
+                // Sama dengan REST (penolong.name), kontrak A6.
+                'name' => $penolong?->name,
             ],
             'latitude_penolong' => $r->latitude_penolong,
             'longitude_penolong' => $r->longitude_penolong,

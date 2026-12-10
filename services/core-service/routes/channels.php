@@ -8,6 +8,10 @@ Broadcast::channel('App.Models.User.{id}', function ($user, $id) {
     return (int) $user->id === (int) $id;
 });
 
+// Kontrak A1: semua user yang login boleh mendengar SOS baru dan perubahan statusnya.
+// Tamu ditolak oleh middleware auth:sanctum di /api/broadcasting/auth sebelum sampai sini.
+Broadcast::channel('darurat', fn (User $user) => true);
+
 // Sama dengan GET /api/permintaan/{id}: hanya korban dan penolongnya.
 Broadcast::channel('permintaan.{id}', function (User $user, string $id) {
     $p = PermintaanBantuan::find((int) $id);

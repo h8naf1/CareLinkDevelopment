@@ -93,10 +93,31 @@ class PermintaanBantuanController extends Controller
             || $permintaan->respon()->where('penolong_id', $userId)->exists();
         abort_unless($bolehLihat, 403, 'Anda tidak berhak melihat permintaan ini.');
 
-        return response()->json($permintaan->load([
+        return response()->json($this->denganDetail($permintaan));
+    }
+
+    /**
+     * Permintaan aktif milik user yang login, untuk memulihkan layar SOS setelah
+     * refresh atau ganti HP. 404 di sini adalah kondisi normal (tidak sedang SOS).
+     */
+    public function aktif(Request $request): JsonResponse
+    {
+        $permintaan = PermintaanBantuan::where('user_id', $request->user()->id)
+            ->whereIn('status', PermintaanBantuan::STATUS_AKTIF)
+            ->latest('id')
+            ->first();
+        abort_if($permintaan === null, 404, 'Tidak ada permintaan aktif.');
+
+        return response()->json($this->denganDetail($permintaan));
+    }
+
+    /** Bentuk balasan detail yang sama untuk show dan aktif. */
+    private function denganDetail(PermintaanBantuan $permintaan): PermintaanBantuan
+    {
+        return $permintaan->load([
             'kategori:id,nama_kategori,ikon',
             'respon.penolong:id,name',
-        ]));
+        ]);
     }
 
     public function batal(Request $request, string $id): JsonResponse
@@ -120,18 +141,30 @@ class PermintaanBantuanController extends Controller
         return response()->json($permintaan);
     }
 
+    /**
+     * Menutup SOS. Boleh oleh korban atau penolong yang sudah merespons (kontrak A2),
+     * karena korban yang pingsan tidak bisa menekan tombol sendiri.
+     */
     public function selesai(Request $request, string $id): JsonResponse
     {
-        $permintaan = PermintaanBantuan::findOrFail($id);
-        abort_unless($permintaan->user_id === $request->user()->id, 403, 'Bukan permintaan Anda.');
-        abort_unless($permintaan->masihAktif(), 409, 'Permintaan ini sudah tidak aktif.');
+        $userId = $request->user()->id;
 
-        DB::transaction(function () use ($permintaan) {
+        $permintaan = DB::transaction(function () use ($id, $userId) {
+            // Dikunci: korban dan penolong bisa menekan "selesai" hampir bersamaan.
+            $permintaan = PermintaanBantuan::lockForUpdate()->findOrFail($id);
+
+            $boleh = $permintaan->user_id === $userId
+                || $permintaan->respon()->where('penolong_id', $userId)->exists();
+            abort_unless($boleh, 403, 'Anda tidak terlibat dalam permintaan ini.');
+            abort_unless($permintaan->masihAktif(), 409, 'Permintaan ini sudah tidak aktif.');
+
             $permintaan->status = 'selesai';
             $permintaan->waktu_selesai = now();
             $permintaan->save();
 
             $permintaan->respon()->update(['status_respon' => 'selesai']);
+
+            return $permintaan;
         });
 
         Siaran::kirim(new StatusPermintaanBerubah($permintaan));
@@ -155,6 +188,8 @@ class PermintaanBantuanController extends Controller
 
         return response()->json([
             'nama' => $korban->name,
+            // Kontrak A3: penolong perlu bisa menelepon korban.
+            'no_telepon' => $korban->no_telepon,
             'profil' => $korban->profilKesehatan?->dataUntukPenolong(),
             'kontak_darurat' => $korban->kontakDarurat()
                 ->where('bagikan_saat_darurat', true)

@@ -460,6 +460,55 @@ Setiap entri berisi: **apa yang diubah**, **perintah/file yang terlibat**, dan *
 - **Coverage belum diukur:** `php -m` (PHP 8.5.13) tidak menampilkan PCOV maupun Xdebug. Tidak ada yang dipasang; langkah pemasangan PCOV ditulis di laporan.
 - Tidak ada perubahan kode.
 
+### 23.38 - Kontrak API v0.2: permintaan A2 sampai A5
+**Konteks:** merge `main` ke `Aufa` sempat dilakukan lalu dibatalkan (`git reset --merge ORIG_HEAD`). Kontrak v0.2 (`docs/API/api-contract.md`) dibaca langsung dari `origin/main` dengan `git show`, tanpa merge ulang. A1 (channel `darurat` privat) dan A6 (nama field event) belum dikerjakan.
+
+| No | Permintaan | Yang diubah |
+|---|---|---|
+| A2 | `selesai` boleh oleh penolong yang sudah merespons | `PermintaanBantuanController@selesai`: izin = korban **atau** penolong yang merespons. Pesan 403 baru: "Anda tidak terlibat dalam permintaan ini." Pengecekan dipindah ke dalam transaksi dengan `lockForUpdate`, karena korban dan penolong bisa menekan hampir bersamaan; yang kedua mendapat 409 |
+| A3 | `no_telepon` korban di profil-korban | `PermintaanBantuanController@profilKorban`: kunci `no_telepon` ditambahkan setelah `nama` |
+| A4 | `GET /permintaan/aktif` | Method baru `aktif`: SOS aktif terbaru milik user. Bentuk balasan sama dengan `GET /permintaan/{id}` lewat helper privat `denganDetail()`, yang kini juga dipakai `show`. 404 "Tidak ada permintaan aktif." kalau tidak ada. Route ditulis sebelum `/permintaan/{id}` |
+| A5 | `PATCH /me/pengaturan` | `AuthController@pengaturan`: hanya `izin_lokasi`, `izin_notifikasi`, `tampilkan_pin` (`sometimes`, `boolean`); field lain diabaikan. Balasan: objek user terbaru. `lang/id/validation.php` ditambah nama atribut ketiganya |
+
+- **Keputusan A2 (pertanyaan terbuka no. 3 di kontrak):** satu penolong mana pun yang sudah merespons boleh menutup SOS, tidak harus yang berstatus `tiba`. Bisa diperketat kalau tim memutuskan lain.
+- **`routes/api.php`:** route `PATCH /me/pengaturan` dan `GET /permintaan/aktif`.
+- **`docs/API.md`:** ringkasan endpoint, bagian baru `PATCH /me/pengaturan` dan `GET /permintaan/aktif`, aturan baru `selesai`, dan `no_telepon` di contoh profil-korban.
+
+**Test**
+- `PermintaanBantuanTest`: test "selesai" lama diubah (sebelumnya mengharapkan penolong 403; kini orang luar yang 403). Test baru: selesai oleh penolong (A2), dan `aktif` (A4: 404 → 200 dengan detail → penolong tetap 404 → 404 setelah selesai). Test profil-korban kini memeriksa `no_telepon` (A3).
+- `AuthTest`: 2 test baru untuk A5 (ubah sebagian, `role`/`name` susupan diabaikan, 422 bukan boolean, 401 tanpa login).
+
+| Perintah | Hasil |
+|---|---|
+| `php artisan test` | **57 passed (306 assertions)** |
+| `vendor/bin/pint --test` | passed |
+| `vendor/bin/phpstan analyse --memory-limit=1G` | No errors |
+
+**Uji lewat gateway Docker** (setelah `docker compose up -d --build core-service`): pengaturan Tahta 200; `aktif` 404 → SOS → `aktif` 200 (`diminta`); Aufaa merespons 201; profil-korban berisi `"no_telepon":"0812000005"`; Aufaa menekan selesai 200; Tahta menekan selesai 409. Setelah itu data Docker dikembalikan dengan `migrate:fresh --seed --force`.
+
+### 23.42 - Kontrak API v0.2: permintaan A1 dan A6
+| No | Permintaan | Yang diubah |
+|---|---|---|
+| A1 | Channel `darurat` jadi privat, boleh untuk semua user login | `PermintaanDibuat` dan `StatusPermintaanBerubah`: `new Channel('darurat')` → `new PrivateChannel('darurat')`. `routes/channels.php`: `Broadcast::channel('darurat', fn (User $user) => true)`. Tamu sudah ditolak lebih dulu oleh `auth:sanctum` di `/api/broadcasting/auth` |
+| A6 | Nama field event sama dengan REST | `PermintaanDibuat`: `kategori.nama` → `kategori.nama_kategori`. `ResponPenolongDiperbarui`: `penolong.nama` → `penolong.name` |
+
+- **`frontend/src/services/echo.js` (file Dzakki):** hanya contoh di komentar yang diubah, `echo?.channel('darurat')` → `echo?.private('darurat')`, sesuai permintaan A1 di kontrak. Kode Echo tidak perlu diubah karena otorisasi channel privat dengan token Sanctum sudah ada.
+- **`docs/API.md`:** tabel channel (`darurat` privat), contoh payload event dengan nama field baru, contoh `echo.private('darurat')`, dan catatan bahwa `.permintaan.dibuat` dikirim ke semua user login tanpa saring jarak.
+
+**Test (`RealtimeTest`)**
+- Diubah: nama channel diharapkan `private-darurat`; isi kategori diharapkan `['nama_kategori' => 'Pingsan', 'ikon' => 'ico_pingsan.svg']`.
+- Baru: `StatusPermintaanBerubah` dikirim ke `private-darurat` dan `private-permintaan.{id}`; izin channel `darurat` true untuk user login dan `POST /api/broadcasting/auth` 401 untuk tamu; isi `ResponPenolongDiperbarui` berisi `penolong: {id, name}`.
+
+| Perintah | Hasil |
+|---|---|
+| `php artisan test` | **60 passed (317 assertions)** |
+| `vendor/bin/pint --test` | passed |
+| `vendor/bin/phpstan analyse --memory-limit=1G` | No errors |
+
+**Uji lewat gateway Docker** (broadcaster `reverb` sungguhan): `POST /api/broadcasting/auth` untuk `private-darurat` tanpa token → 401 "Silakan masuk terlebih dahulu."; dengan token Tahta → 200 `{"auth":"<key>:<tanda tangan>"}`; SOS → 201 tanpa error siaran di log. Data Docker lalu dikembalikan dengan `migrate:fresh --seed --force`.
+
+**Untuk Dzakki:** semua kode frontend yang berlangganan `darurat` harus memakai `echo.private('darurat')` dan baru dijalankan setelah login, lalu membaca `e.kategori.nama_kategori` dan `e.penolong.name`.
+
 ---
 
 <!-- Entri berikutnya ditambahkan di bawah ini -->

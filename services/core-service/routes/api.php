@@ -21,14 +21,16 @@ Route::get('/kategori-darurat', [KategoriDaruratController::class, 'index']);
 Route::middleware('auth:sanctum')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout']);
     Route::get('/me', [AuthController::class, 'me']);
+    Route::patch('/me/pengaturan', [AuthController::class, 'pengaturan']);
 
     Route::get('/profil-kesehatan', [ProfilKesehatanController::class, 'show']);
     Route::put('/profil-kesehatan', [ProfilKesehatanController::class, 'update']);
     Route::apiResource('kontak-darurat', KontakDaruratController::class)->except('show');
 
-    // SOS. /permintaan/sekitar ditulis sebelum /permintaan/{id}, dan {id} dibatasi angka.
+    // SOS. /permintaan/sekitar dan /aktif ditulis sebelum /permintaan/{id}, dan {id} dibatasi angka.
     Route::post('/permintaan', [PermintaanBantuanController::class, 'store']);
     Route::get('/permintaan/sekitar', [PermintaanBantuanController::class, 'sekitar']);
+    Route::get('/permintaan/aktif', [PermintaanBantuanController::class, 'aktif']);
     Route::get('/permintaan/{id}', [PermintaanBantuanController::class, 'show'])->whereNumber('id');
     Route::post('/permintaan/{id}/batal', [PermintaanBantuanController::class, 'batal'])->whereNumber('id');
     Route::post('/permintaan/{id}/selesai', [PermintaanBantuanController::class, 'selesai'])->whereNumber('id');

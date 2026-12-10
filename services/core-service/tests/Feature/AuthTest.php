@@ -80,6 +80,33 @@ test('/me mengembalikan data pemilik token', function () {
     $this->getJson('/api/me')->assertOk()->assertJsonPath('id', $user->id);
 });
 
+test('PATCH /me/pengaturan (A5): boleh sebagian, kolom lain tidak ikut berubah', function () {
+    $user = User::factory()->create(['izin_lokasi' => false, 'izin_notifikasi' => false, 'tampilkan_pin' => true]);
+    Sanctum::actingAs($user);
+
+    $this->patchJson('/api/me/pengaturan', ['izin_lokasi' => true])
+        ->assertOk()
+        ->assertJsonPath('izin_lokasi', true)
+        ->assertJsonPath('izin_notifikasi', false)
+        ->assertJsonPath('tampilkan_pin', true);
+
+    // Kolom di luar saklar izin diabaikan, termasuk usaha menaikkan role.
+    $this->patchJson('/api/me/pengaturan', ['tampilkan_pin' => false, 'role' => 'admin', 'name' => 'Ganti Nama'])
+        ->assertOk()
+        ->assertJsonPath('tampilkan_pin', false)
+        ->assertJsonPath('role', 'user')
+        ->assertJsonPath('name', $user->name);
+});
+
+test('PATCH /me/pengaturan menolak nilai bukan boolean dan butuh login', function () {
+    $this->patchJson('/api/me/pengaturan', ['izin_lokasi' => true])->assertUnauthorized();
+
+    Sanctum::actingAs(User::factory()->create());
+    $this->patchJson('/api/me/pengaturan', ['izin_lokasi' => 'mungkin'])
+        ->assertUnprocessable()
+        ->assertJsonPath('errors.izin_lokasi.0', 'Izin lokasi harus bernilai benar atau salah.');
+});
+
 test('logout menghapus token yang dipakai', function () {
     $user = User::factory()->create(['email' => 'aufaa@carelink.id', 'password' => 'password123']);
     $token = $this->postJson('/api/login', ['email' => 'aufaa@carelink.id', 'password' => 'password123'])->json('token');

@@ -64,4 +64,19 @@ class AuthController extends Controller
     {
         return response()->json($request->user());
     }
+
+    /** Kontrak A5: mengubah saklar izin. Boleh sebagian; kolom lain tidak bisa diubah dari sini. */
+    public function pengaturan(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'izin_lokasi' => ['sometimes', 'boolean'],
+            'izin_notifikasi' => ['sometimes', 'boolean'],
+            'tampilkan_pin' => ['sometimes', 'boolean'],
+        ]);
+
+        $user = $request->user();
+        $user->update($data);
+
+        return response()->json($user->refresh());
+    }
 }

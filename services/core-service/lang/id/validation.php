@@ -44,6 +44,9 @@ return [
         'email' => 'email',
         'password' => 'kata sandi',
         'no_telepon' => 'nomor telepon',
+        'izin_lokasi' => 'izin lokasi',
+        'izin_notifikasi' => 'izin notifikasi',
+        'tampilkan_pin' => 'tampilkan pin',
 
         // Profil kesehatan
         'golongan_darah' => 'golongan darah',

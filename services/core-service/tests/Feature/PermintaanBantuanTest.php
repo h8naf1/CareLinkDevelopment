@@ -133,13 +133,16 @@ test('batal: hanya pemilik, hanya saat aktif, dan respon ikut selesai', function
     expect(ResponPenolong::findOrFail($responId)->status_respon)->toBe('selesai');
 });
 
-test('selesai: hanya pemilik, hanya saat aktif, dan semua respon ikut selesai', function () {
+test('selesai oleh korban: hanya saat aktif, orang luar 403, dan semua respon ikut selesai', function () {
     $korban = User::factory()->create();
     $id = buatSos($korban);
     responSos(User::factory()->create(), $id);
     responSos(User::factory()->create(), $id);
 
-    $this->postJson("/api/permintaan/{$id}/selesai")->assertForbidden();
+    Sanctum::actingAs(User::factory()->create());
+    $this->postJson("/api/permintaan/{$id}/selesai")
+        ->assertForbidden()
+        ->assertExactJson(['message' => 'Anda tidak terlibat dalam permintaan ini.']);
 
     Sanctum::actingAs($korban);
     $this->postJson("/api/permintaan/{$id}/selesai")
@@ -151,8 +154,55 @@ test('selesai: hanya pemilik, hanya saat aktif, dan semua respon ikut selesai', 
     $this->postJson("/api/permintaan/{$id}/batal")->assertStatus(409);
 });
 
+test('selesai oleh penolong yang sudah merespons (A2): 200, lalu pihak lain mendapat 409', function () {
+    $korban = User::factory()->create();
+    $penolong = User::factory()->create();
+    $id = buatSos($korban);
+    $responId = responSos($penolong, $id);
+
+    Sanctum::actingAs($penolong);
+    $this->postJson("/api/permintaan/{$id}/selesai")
+        ->assertOk()
+        ->assertJsonPath('status', 'selesai')
+        ->assertJsonPath('waktu_selesai', fn ($v) => $v !== null);
+
+    expect(ResponPenolong::findOrFail($responId)->status_respon)->toBe('selesai');
+
+    Sanctum::actingAs($korban);
+    $this->postJson("/api/permintaan/{$id}/selesai")->assertStatus(409);
+});
+
+test('aktif (A4): 404 kalau tidak sedang SOS, 200 berisi detail kalau ada, 404 lagi setelah selesai', function () {
+    $korban = User::factory()->create();
+    Sanctum::actingAs($korban);
+
+    $this->getJson('/api/permintaan/aktif')
+        ->assertNotFound()
+        ->assertExactJson(['message' => 'Tidak ada permintaan aktif.']);
+
+    $id = buatSos($korban);
+    $penolong = User::factory()->create(['name' => 'Doni']);
+    responSos($penolong, $id);
+
+    Sanctum::actingAs($korban);
+    $this->getJson('/api/permintaan/aktif')
+        ->assertOk()
+        ->assertJsonPath('id', $id)
+        ->assertJsonPath('status', 'penolong_menuju')
+        ->assertJsonPath('kategori.nama_kategori', 'Pingsan')
+        ->assertJsonPath('respon.0.penolong.name', 'Doni');
+
+    // Penolong tidak punya SOS sendiri, jadi baginya tetap 404.
+    Sanctum::actingAs($penolong);
+    $this->getJson('/api/permintaan/aktif')->assertNotFound();
+
+    Sanctum::actingAs($korban);
+    $this->postJson("/api/permintaan/{$id}/selesai")->assertOk();
+    $this->getJson('/api/permintaan/aktif')->assertNotFound();
+});
+
 test('profil korban: 403 sebelum respon, 200 setelah respon (tersaring), 403 setelah selesai', function () {
-    $korban = User::factory()->create(['name' => 'Tahta']);
+    $korban = User::factory()->create(['name' => 'Tahta', 'no_telepon' => '081234567890']);
     $korban->profilKesehatan()->create([
         'golongan_darah' => 'O',
         'riwayat_penyakit' => 'Alergi dingin',
@@ -173,6 +223,7 @@ test('profil korban: 403 sebelum respon, 200 setelah respon (tersaring), 403 set
     $this->getJson("/api/permintaan/{$id}/profil-korban")
         ->assertOk()
         ->assertJsonPath('nama', 'Tahta')
+        ->assertJsonPath('no_telepon', '081234567890')
         ->assertJsonPath('profil', ['golongan_darah' => 'O', 'riwayat_penyakit' => 'Alergi dingin'])
         ->assertJsonMissingPath('profil.catatan_medis')
         ->assertJsonMissingPath('profil.alergi')
