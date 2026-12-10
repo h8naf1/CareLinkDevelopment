@@ -1,0 +1,164 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Events\PermintaanDibuat;
+use App\Events\StatusPermintaanBerubah;
+use App\Http\Controllers\Controller;
+use App\Models\PermintaanBantuan;
+use App\Support\Siaran;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class PermintaanBantuanController extends Controller
+{
+    /** Tombol SOS: membuat permintaan bantuan baru. */
+    public function store(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'kategori_id' => ['required', 'integer', 'exists:kategori_darurat,id'],
+            'latitude' => ['required', 'numeric', 'between:-90,90'],
+            'longitude' => ['required', 'numeric', 'between:-180,180'],
+            'catatan_singkat' => ['nullable', 'string', 'max:500'],
+        ]);
+
+        $user = $request->user();
+
+        // Satu orang hanya boleh punya satu permintaan aktif.
+        $masihAda = PermintaanBantuan::where('user_id', $user->id)
+            ->whereIn('status', PermintaanBantuan::STATUS_AKTIF)
+            ->exists();
+        abort_if($masihAda, 409, 'Anda masih memiliki permintaan bantuan yang aktif.');
+
+        $permintaan = new PermintaanBantuan($data);
+        $permintaan->user_id = $user->id;
+        $permintaan->save();
+
+        // refresh: ambil status dan waktu_mulai yang diisi default database.
+        $permintaan->refresh()->load('kategori:id,nama_kategori,ikon');
+
+        Siaran::kirim(new PermintaanDibuat($permintaan));
+
+        return response()->json($permintaan, 201);
+    }
+
+    /**
+     * Permintaan aktif di sekitar lokasi penolong, urut dari yang terdekat.
+     * Saring dulu dengan kotak (memakai index latitude, longitude),
+     * lalu hitung jarak busur dengan rumus cosinus sferis.
+     */
+    public function sekitar(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'lat' => ['required', 'numeric', 'between:-90,90'],
+            'lng' => ['required', 'numeric', 'between:-180,180'],
+            'radius' => ['sometimes', 'integer', 'min:1', 'max:20000'],
+        ]);
+
+        $lat = (float) $data['lat'];
+        $lng = (float) $data['lng'];
+        $radius = (int) ($data['radius'] ?? 5000);
+
+        $dLat = $radius / 111320;
+        $dLng = $radius / (111320 * cos(deg2rad($lat)));
+
+        $hasil = PermintaanBantuan::query()
+            ->with('kategori:id,nama_kategori,ikon')
+            ->whereIn('status', PermintaanBantuan::STATUS_AKTIF)
+            ->where('user_id', '!=', $request->user()->id)
+            ->whereBetween('latitude', [$lat - $dLat, $lat + $dLat])
+            ->whereBetween('longitude', [$lng - $dLng, $lng + $dLng])
+            // Nama, nomor telepon, dan catatan korban sengaja tidak dipilih.
+            ->select('id', 'kategori_id', 'latitude', 'longitude', 'status', 'waktu_mulai')
+            ->selectRaw(
+                '6371000 * ACOS(LEAST(1, COS(RADIANS(?)) * COS(RADIANS(latitude)) * COS(RADIANS(longitude) - RADIANS(?)) + SIN(RADIANS(?)) * SIN(RADIANS(latitude)))) AS jarak_meter',
+                [$lat, $lng, $lat]
+            )
+            ->having('jarak_meter', '<=', $radius)
+            ->orderBy('jarak_meter')
+            ->limit(50)
+            ->get();
+
+        return response()->json($hasil);
+    }
+
+    /** Detail permintaan: hanya untuk pemilik atau penolong yang sudah merespons. */
+    public function show(Request $request, string $id): JsonResponse
+    {
+        $permintaan = PermintaanBantuan::findOrFail($id);
+        $userId = $request->user()->id;
+
+        $bolehLihat = $permintaan->user_id === $userId
+            || $permintaan->respon()->where('penolong_id', $userId)->exists();
+        abort_unless($bolehLihat, 403, 'Anda tidak berhak melihat permintaan ini.');
+
+        return response()->json($permintaan->load([
+            'kategori:id,nama_kategori,ikon',
+            'respon.penolong:id,name',
+        ]));
+    }
+
+    public function batal(Request $request, string $id): JsonResponse
+    {
+        $permintaan = PermintaanBantuan::findOrFail($id);
+        abort_unless($permintaan->user_id === $request->user()->id, 403, 'Bukan permintaan Anda.');
+        abort_unless($permintaan->masihAktif(), 409, 'Permintaan ini sudah tidak aktif.');
+
+        DB::transaction(function () use ($permintaan) {
+            $permintaan->status = 'dibatalkan';
+            $permintaan->waktu_selesai = now();
+            $permintaan->save();
+
+            // Enum respon tidak punya "dibatalkan"; arti sebenarnya sudah tercatat di
+            // permintaan.status. Yang penting penolong tidak terjebak di status "menuju".
+            $permintaan->respon()->update(['status_respon' => 'selesai']);
+        });
+
+        Siaran::kirim(new StatusPermintaanBerubah($permintaan));
+
+        return response()->json($permintaan);
+    }
+
+    public function selesai(Request $request, string $id): JsonResponse
+    {
+        $permintaan = PermintaanBantuan::findOrFail($id);
+        abort_unless($permintaan->user_id === $request->user()->id, 403, 'Bukan permintaan Anda.');
+        abort_unless($permintaan->masihAktif(), 409, 'Permintaan ini sudah tidak aktif.');
+
+        DB::transaction(function () use ($permintaan) {
+            $permintaan->status = 'selesai';
+            $permintaan->waktu_selesai = now();
+            $permintaan->save();
+
+            $permintaan->respon()->update(['status_respon' => 'selesai']);
+        });
+
+        Siaran::kirim(new StatusPermintaanBerubah($permintaan));
+
+        return response()->json($permintaan->load('respon'));
+    }
+
+    /**
+     * Data medis korban untuk penolong. Syaratnya bukan sekadar login:
+     * penolong harus sudah merespons permintaan ini, dan permintaannya masih aktif.
+     */
+    public function profilKorban(Request $request, string $id): JsonResponse
+    {
+        $permintaan = PermintaanBantuan::findOrFail($id);
+
+        $sedangMenangani = $permintaan->masihAktif()
+            && $permintaan->respon()->where('penolong_id', $request->user()->id)->exists();
+        abort_unless($sedangMenangani, 403, 'Anda tidak sedang menangani permintaan ini.');
+
+        $korban = $permintaan->user;
+
+        return response()->json([
+            'nama' => $korban->name,
+            'profil' => $korban->profilKesehatan?->dataUntukPenolong(),
+            'kontak_darurat' => $korban->kontakDarurat()
+                ->where('bagikan_saat_darurat', true)
+                ->get(['nama_kontak', 'hubungan', 'nomor_telepon']),
+        ]);
+    }
+}
