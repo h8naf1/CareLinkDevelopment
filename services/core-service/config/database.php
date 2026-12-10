@@ -59,6 +59,10 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // Samakan zona waktu sesi MySQL dengan aplikasi (UTC), supaya default
+            // CURRENT_TIMESTAMP (mis. waktu_mulai) sejalan dengan now() dari Laravel,
+            // baik di Laragon (jam Windows) maupun di Docker.
+            'timezone' => '+00:00',
             'options' => extension_loaded('pdo_mysql') ? array_filter([
                 Mysql::ATTR_SSL_CA => env('MYSQL_ATTR_SSL_CA'),
             ]) : [],

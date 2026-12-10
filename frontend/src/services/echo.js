@@ -9,7 +9,7 @@ import { auth } from './api'
  *
  * Contoh pemakaian:
  *   const echo = buatEcho()
- *   echo?.channel('darurat').listen('.permintaan.dibuat', (e) => console.log(e))
+ *   echo?.private('darurat').listen('.permintaan.dibuat', (e) => console.log(e))  // privat: wajib login
  *   const berhenti = pantauKoneksi((status) => ...) // 'connected' | 'unavailable' | ...
  *
  * Panggil resetEcho() saat login dan logout, supaya langganan channel privat

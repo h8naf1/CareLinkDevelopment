@@ -1,6 +1,9 @@
 <?php
 
+use App\Models\KategoriDarurat;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 /*
@@ -44,7 +47,39 @@ expect()->extend('toBeOne', function () {
 |
 */
 
-function something()
+/**
+ * Id kategori berdasarkan namanya. Jangan menulis id langsung (mis. 1): di MySQL,
+ * RefreshDatabase membatalkan transaksi tetapi AUTO_INCREMENT tidak ikut kembali,
+ * sehingga kategori di test berikutnya mendapat id 8-14, 15-21, dan seterusnya.
+ */
+function kategoriId(string $nama = 'Pingsan'): int
 {
-    // ..
+    return (int) KategoriDarurat::where('nama_kategori', $nama)->value('id');
+}
+
+/**
+ * Login sebagai $korban lalu menekan tombol SOS. Mengembalikan id permintaan.
+ * Lokasi default: posisi Tahta di data demo.
+ */
+function buatSos(User $korban, float $lat = -7.6865, float $lng = 110.4161, string $kategori = 'Pingsan'): int
+{
+    Sanctum::actingAs($korban);
+
+    return test()->postJson('/api/permintaan', [
+        'kategori_id' => kategoriId($kategori),
+        'latitude' => $lat,
+        'longitude' => $lng,
+        'catatan_singkat' => 'RAHASIA-catatan',
+    ])->assertCreated()->json('id');
+}
+
+/** Login sebagai $penolong lalu menekan "Saya bantu". Mengembalikan id respon. */
+function responSos(User $penolong, int $permintaanId): int
+{
+    Sanctum::actingAs($penolong);
+
+    return test()->postJson("/api/permintaan/{$permintaanId}/respon", [
+        'latitude_penolong' => -7.6881,
+        'longitude_penolong' => 110.4142,
+    ])->assertCreated()->json('id');
 }

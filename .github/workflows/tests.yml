@@ -17,6 +17,22 @@ jobs:
       run:
         working-directory: services/core-service
 
+    # Test memakai MySQL (bukan SQLite): query "sekitar" butuh ACOS, RADIANS, LEAST,
+    # dan HAVING dengan alias. Kredensial sama dengan phpunit.xml.
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_DATABASE: carelink_core_test
+          MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -45,7 +61,7 @@ jobs:
       - name: PHPStan (analisis statis)
         run: vendor/bin/phpstan analyse --no-progress --memory-limit=1G
 
-      - name: Tes (Pest, SQLite in-memory)
+      - name: Tes (Pest, MySQL 8.0)
         run: php artisan test
 
   # ---------- Backend pembantu: PHP REST API ringan ----------
