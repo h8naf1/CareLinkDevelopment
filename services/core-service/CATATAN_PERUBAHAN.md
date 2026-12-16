@@ -512,3 +512,20 @@ Setiap entri berisi: **apa yang diubah**, **perintah/file yang terlibat**, dan *
 ---
 
 <!-- Entri berikutnya ditambahkan di bawah ini -->
+
+### 16 Des - Dokumen progres backend
+- **File baru `docs/PROGRES_BACKEND.md`:** ringkasan semua yang sudah dikerjakan di core-service untuk laporan dan tim: teknologi, 6 tabel, 22 endpoint per KB, logika status dan radius, privasi, realtime, keamanan, daftar tes, kesesuaian dengan KB/WBS/quality metrics, pekerjaan yang belum, dan catatan untuk tiap anggota tim.
+- **Kenapa:** dokumen API (`docs/API.md`) menjelaskan *cara memakai* endpoint, sedangkan dokumen ini menjelaskan *sejauh mana* backend sudah dikerjakan, sehingga bisa langsung dipakai PM untuk laporan dan Milestone 4.
+- Tidak ada perubahan kode.
+
+### 16 Des - Tes kata sandi berisi spasi saja (temuan QA TC-EDG-14)
+**Konteks:** E2E Playwright Tahta (TC-EDG-14) memeriksa bahwa register dengan nama dan kata sandi berisi spasi saja ditolak. Penyebab gagalnya ada di frontend (`Register.jsx` masih simulasi), tetapi sisi backend ikut diperiksa.
+
+| File | Perubahan |
+|---|---|
+| `tests/Feature/AuthTest.php` | Tes baru: register dengan `password` berisi 8 spasi harus dibalas **422** dengan error pada field `password` |
+
+- **Sempat dicoba lalu dibatalkan:** aturan `not_regex:/^\s*$/` di `AuthController@register` dan pesan khusus di `lang/id/validation.php`. Tes menunjukkan aturan itu tidak pernah terpakai: Laravel (middleware *TrimStrings*) sudah memangkas spasi sebelum validasi, sehingga kata sandi menjadi kosong dan langsung ditolak `required` dengan pesan "Kata sandi wajib diisi.". Kode dikembalikan seperti semula; hanya tesnya yang dipertahankan untuk mengunci perilaku ini.
+- **Pelajaran:** perilaku framework dibuktikan lewat tes, bukan ditebak.
+- Hasil tes: lihat `php artisan test` setelah perubahan ini (target 61 passed).
+
