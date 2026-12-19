@@ -10,6 +10,8 @@ set -e
 if [ "${RUN_MIGRATIONS:-false}" = "true" ]; then
     php artisan migrate --force --no-interaction \
         || echo "[core-service] Migrasi gagal (db-core belum siap?). Lanjut start tanpa migrasi."
+    php artisan db:seed --class=KategoriDaruratSeeder --force \
+        || echo "[core-service] Seeder kategori gagal. Lanjut start tanpa kategori."
     php artisan carelink:siapkan-bucket || true
 fi
 
