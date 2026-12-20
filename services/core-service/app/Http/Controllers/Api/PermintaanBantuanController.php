@@ -111,6 +111,36 @@ class PermintaanBantuanController extends Controller
         return response()->json($this->denganDetail($permintaan));
     }
 
+    /**
+     * Riwayat SOS yang sudah berakhir, sebagai korban ("minta") dan sebagai penolong ("bantu").
+     * Untuk peran "bantu", catatan dan identitas korban sengaja tidak dikirim:
+     * akses penolong ke data korban berakhir saat permintaannya berakhir.
+     */
+    public function riwayat(Request $request): JsonResponse
+    {
+        $userId = $request->user()->id;
+        $berakhir = ['selesai', 'dibatalkan'];
+
+        $minta = PermintaanBantuan::with('kategori:id,nama_kategori,ikon')
+            ->where('user_id', $userId)
+            ->whereIn('status', $berakhir)
+            ->get(['id', 'kategori_id', 'catatan_singkat', 'status', 'waktu_mulai', 'waktu_selesai'])
+            ->map(fn (PermintaanBantuan $p) => [...$p->toArray(), 'peran' => 'minta']);
+
+        $bantu = PermintaanBantuan::with('kategori:id,nama_kategori,ikon')
+            ->whereHas('respon', fn ($q) => $q->where('penolong_id', $userId))
+            ->whereIn('status', $berakhir)
+            ->get(['id', 'kategori_id', 'status', 'waktu_mulai', 'waktu_selesai'])
+            ->map(fn (PermintaanBantuan $p) => [...$p->toArray(), 'peran' => 'bantu']);
+
+        $riwayat = $minta->concat($bantu)
+            ->sortByDesc('waktu_mulai')
+            ->take(50)
+            ->values();
+
+        return response()->json($riwayat);
+    }
+
     /** Bentuk balasan detail yang sama untuk show dan aktif. */
     private function denganDetail(PermintaanBantuan $permintaan): PermintaanBantuan
     {

@@ -1,6 +1,6 @@
 # Kontrak API CareLink
 
-> Status: **DRAF v0.2** (10 Des 2026), disusun oleh System Architect.
+> Status: **DRAF v0.3** (20 Des 2026), disusun oleh System Architect.
 > Perlu review Aufaa (backend), Dzakki (frontend), dan Tahta (QA) lewat PR sebelum berlaku.
 > Sumber: kode core-service di branch `Aufa` (commit f240243) dan ai-faskes-service di repo.
 
@@ -162,6 +162,22 @@ Efek samping: event `permintaan.dibuat`. Kalau Reverb mati, SOS tetap tersimpan 
 Permintaan aktif milik user yang login (untuk memulihkan layar setelah refresh).
 Balasan **200**: sama dengan `GET /permintaan/{id}`.
 Error **404**: `{ "message": "Tidak ada permintaan aktif." }`. Ini kondisi normal, jangan ditampilkan sebagai error.
+
+### P1 · `GET /permintaan/riwayat` 🔒
+Riwayat SOS yang sudah berakhir (`selesai` atau `dibatalkan`), sebagai korban dan sebagai penolong. Urut terbaru (`waktu_mulai`), maks 50. Tanpa parameter.
+Balasan **200** (array kosong `[]` kalau belum ada riwayat):
+```json
+[
+  { "id": 6, "kategori_id": 2, "catatan_singkat": "Sesak napas setelah lari", "status": "dibatalkan",
+    "waktu_mulai": "2026-12-07T00:45:00.000000Z", "waktu_selesai": "2026-12-20T08:59:51.000000Z",
+    "kategori": { "id": 2, "nama_kategori": "Sesak Napas", "ikon": "ico_sesak.svg" }, "peran": "minta" },
+  { "id": 2, "kategori_id": 2, "status": "selesai",
+    "waktu_mulai": "2026-12-02T07:10:00.000000Z", "waktu_selesai": "2026-12-02T07:30:00.000000Z",
+    "kategori": { "id": 2, "nama_kategori": "Sesak Napas", "ikon": "ico_sesak.svg" }, "peran": "bantu" }
+]
+```
+`peran`: `minta` (user sebagai korban) atau `bantu` (user sebagai penolong). Untuk `bantu`, `catatan_singkat` dan identitas korban sengaja tidak dikirim, sama dengan aturan `profil-korban`.
+Catatan frontend: `Riwayat.jsx` sekarang memakai field `kondisi`, `dibuat`, `selesai`, `catatan`. Petakan dari `kategori.nama_kategori`, `waktu_mulai`, `waktu_selesai`, `catatan_singkat`.
 
 ### P1 · `GET /permintaan/sekitar?lat=-7.6881&lng=110.4142&radius=2000` 🔒
 Untuk calon penolong: permintaan aktif dalam radius, urut terdekat, maks 50, tanpa permintaan milik sendiri.
@@ -332,5 +348,6 @@ Nama event didengarkan dengan titik di depan, mis. `.listen('.permintaan.dibuat'
 
 | Versi | Perubahan |
 | :--- | :--- |
+| v0.3 | Endpoint baru `GET /permintaan/riwayat` (riwayat SOS sebagai korban dan penolong). |
 | v0.2 | Mengikuti kode core-service Aufaa: tanpa bungkus `data`, alamat `/permintaan` dan `/me`, event `respon.diperbarui`, lokasi lewat query. Menambah permintaan perubahan A1 sampai A6. |
 | v0.1 | Draf awal. |
