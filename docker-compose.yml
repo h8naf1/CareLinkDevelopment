@@ -108,6 +108,20 @@ services:
     restart: unless-stopped
     networks: [carelink-net]
 
+  # Menjalankan jadwal di routes/console.php, mis. menutup SOS basi tiap 15 menit.
+  scheduler:
+    build: ./services/core-service
+    image: carelink/core-service
+    container_name: scheduler
+    command: ["php", "artisan", "schedule:work"]
+    environment:
+      <<: *laravel-env
+    depends_on:
+      core-service:
+        condition: service_started
+    restart: unless-stopped
+    networks: [carelink-net]
+
   # 5. PHP REST API ringan: AI P3K + faskes (port 3000)
   ai-faskes-service:
     build: ./services/ai-faskes-service

@@ -7,6 +7,7 @@ use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schedule;
 use Illuminate\Support\Facades\Storage;
 
 Artisan::command('inspire', function () {
@@ -81,3 +82,6 @@ Artisan::command('carelink:tutup-sos-basi', function () {
 
     $this->info("{$jumlah} SOS basi ditutup.");
 })->purpose('Menutup SOS yang masih aktif lebih dari 2 jam');
+
+// petugas jadwal untuk menjalankan perintah tanpa event setiap 15 mnt
+Schedule::command('carelink:tutup-sos-basi')->everyFifteenMinutes();
