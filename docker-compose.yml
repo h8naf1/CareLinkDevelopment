@@ -17,9 +17,9 @@ name: carelink
 
 x-laravel-env: &laravel-env
   APP_NAME: CareLink
-  APP_ENV: ${APP_ENV:-local}
+  APP_ENV: ${APP_ENV:-production}
   APP_KEY: ${APP_KEY:?Isi APP_KEY di .env (lihat .env.example)}
-  APP_DEBUG: ${APP_DEBUG:-true}
+  APP_DEBUG: ${APP_DEBUG:-false}
   APP_URL: ${APP_URL:-http://localhost:8080}
   LOG_CHANNEL: stderr
   CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-http://localhost:8080}
