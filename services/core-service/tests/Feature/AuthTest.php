@@ -129,3 +129,13 @@ test('login ke-6 dalam satu menit dibalas 429 dengan pesan bahasa Indonesia', fu
         ->assertJsonMissingPath('trace')
         ->assertJsonPath('message', fn (string $pesan) => str_starts_with($pesan, 'Terlalu banyak percobaan. Coba lagi dalam'));
 });
+
+test('register menolak kata sandi yang hanya berisi spasi (TC-EDG-14)', function () {
+    $this->postJson('/api/register', [
+        'name' => 'Uji Spasi',
+        'email' => 'spasi@mail.com',
+        'no_telepon' => '081200000099',
+        'password' => '        ',
+    ])->assertStatus(422)
+        ->assertJsonValidationErrors(['password']);
+});
