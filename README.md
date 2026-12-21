@@ -1,13 +1,13 @@
 # CareLink
 
 Aplikasi bantuan kesehatan darurat berbasis lokasi, dikerjakan oleh Tim "Aku Mah Masih Pemula" (Informatika UII).
-Arsitekturnya microservices dengan 8 kontainer Docker di jaringan `carelink-net`.
+Arsitekturnya microservices dengan 9 kontainer Docker di jaringan `carelink-net`.
 
 ## Struktur repo
 
 ```text
 CareLink/
-├── docker-compose.yml          # 8 kontainer + 3 named volume
+├── docker-compose.yml          # 9 kontainer + 3 named volume
 ├── .env.example                # template variabel Docker (salin ke .env)
 ├── gateway/                    # Nginx api-gateway + build frontend
 ├── frontend/                   # React (.jsx) + Vite + Tailwind + Leaflet
@@ -42,7 +42,7 @@ Build pertama butuh beberapa menit karena MinIO dibangun dari source.
 | http://localhost:9001 | MinIO Console |
 | http://localhost:8081 | phpMyAdmin, setelah `docker compose --profile tools up -d phpmyadmin` |
 
-## 8 kontainer
+## 9 kontainer
 
 | Kontainer | Port internal | Peran |
 | :--- | :---: | :--- |
@@ -50,6 +50,7 @@ Build pertama butuh beberapa menit karena MinIO dibangun dari source.
 | `api-gateway` | 80 | Nginx: frontend statis + routing API + WebSocket |
 | `core-service` | 8000 | Laravel REST API |
 | `realtime-geo-service` | 8080 | Laravel Reverb (WebSocket) |
+| `scheduler` | - | Petugas jadwal Laravel (`schedule:work`): menutup SOS basi tiap 15 menit |
 | `ai-faskes-service` | 3000 | Panduan P3K AI + faskes terdekat |
 | `db-core` | 3306 | MySQL 8.0 (volume `db_core_data`) |
 | `db-assistant` | 3306 | MySQL 8.0, tabel `panduan_ai` (volume `db_assistant_data`) |

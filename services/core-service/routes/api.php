@@ -28,13 +28,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::apiResource('kontak-darurat', KontakDaruratController::class)->except('show');
 
     // SOS. /permintaan/sekitar dan /aktif ditulis sebelum /permintaan/{id}, dan {id} dibatasi angka.
-    Route::post('/permintaan', [PermintaanBantuanController::class, 'store']);
+    Route::post('/permintaan', [PermintaanBantuanController::class, 'store'])->middleware('throttle:sos');
     Route::get('/permintaan/sekitar', [PermintaanBantuanController::class, 'sekitar']);
     Route::get('/permintaan/aktif', [PermintaanBantuanController::class, 'aktif']);
     Route::get('/permintaan/{id}', [PermintaanBantuanController::class, 'show'])->whereNumber('id');
     Route::post('/permintaan/{id}/batal', [PermintaanBantuanController::class, 'batal'])->whereNumber('id');
     Route::post('/permintaan/{id}/selesai', [PermintaanBantuanController::class, 'selesai'])->whereNumber('id');
-    Route::post('/permintaan/{id}/respon', [ResponPenolongController::class, 'store'])->whereNumber('id');
+    Route::post('/permintaan/{id}/respon', [ResponPenolongController::class, 'store'])->whereNumber('id')->middleware('throttle:penolong');
     Route::get('/permintaan/{id}/profil-korban', [PermintaanBantuanController::class, 'profilKorban'])->whereNumber('id');
-    Route::patch('/respon/{id}', [ResponPenolongController::class, 'update'])->whereNumber('id');
+    Route::patch('/respon/{id}', [ResponPenolongController::class, 'update'])->whereNumber('id')->middleware('throttle:penolong');
 });
