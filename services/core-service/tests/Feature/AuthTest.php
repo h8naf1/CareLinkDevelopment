@@ -137,5 +137,5 @@ test('register menolak kata sandi yang hanya berisi spasi (TC-EDG-14)', function
         'no_telepon' => '081200000099',
         'password' => '        ',
     ])->assertStatus(422)
-      ->assertJsonValidationErrors(['password']);
+        ->assertJsonValidationErrors(['password']);
 });
