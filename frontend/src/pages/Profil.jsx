@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Bell, ChevronRight, Contact, IdCard, LogOut, ShieldCheck, ShieldUser, UserRound } from 'lucide-react'
-import { Dialog, LabelSimulasi, Tombol } from '../components/ui.jsx'
-import { keluar, useSimulasi } from '../services/simulasi'
+import { Dialog, Tombol } from '../components/ui.jsx'
+import { keluar, useSesi } from '../services/sesi'
 
 /** Desain 18: Profil pengguna. */
 export default function Profil() {
   const navigate = useNavigate()
-  const { akun, profil, pengaturan } = useSimulasi()
+  const { akun, profil, pengaturan } = useSesi()
   const [dialog, setDialog] = useState(false)
 
   if (!akun) {
@@ -44,8 +44,6 @@ export default function Profil() {
         </div>
       </div>
 
-      <LabelSimulasi>Akun dan profil ini hanya ada di browser ini.</LabelSimulasi>
-
       <ul className="space-y-3">
         {menu.map(({ to, ikon: Ikon, judul, isi, ubah }) => (
           <li key={judul}>
@@ -66,10 +64,10 @@ export default function Profil() {
       </button>
 
       <Dialog buka={dialog} onTutup={() => setDialog(false)} judul="Keluar dari CareLink?">
-        <p className="mt-2 text-redup">Profil kesehatan, pengaturan, dan riwayat di browser ini ikut dihapus.</p>
+        <p className="mt-2 text-redup">Riwayat dan pengaturan di browser ini ikut dihapus. Profil kesehatanmu tetap tersimpan di akun.</p>
         <div className="mt-5 grid grid-cols-2 gap-3">
           <Tombol gaya="garis" ukuran="sedang" onClick={() => setDialog(false)}>Tidak jadi</Tombol>
-          <Tombol gaya="darurat" ukuran="sedang" onClick={() => { keluar(); navigate('/login') }}>Keluar</Tombol>
+          <Tombol gaya="darurat" ukuran="sedang" onClick={async () => { await keluar(); navigate('/login') }}>Keluar</Tombol>
         </div>
       </Dialog>
     </div>

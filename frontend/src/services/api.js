@@ -14,9 +14,30 @@ export const api = axios.create({
   headers: { Accept: 'application/json' },
 })
 
+/** Dipancarkan ke window saat server menolak token (401), supaya sesi.js ikut keluar. */
+export const EVENT_SESI_HABIS = 'carelink:sesi-habis'
+
+function bacaToken() {
+  try {
+    // "Ingat saya" mati -> token di sessionStorage dan hilang saat tab ditutup
+    return sessionStorage.getItem(TOKEN_KEY) ?? localStorage.getItem(TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+function hapusToken() {
+  try {
+    sessionStorage.removeItem(TOKEN_KEY)
+    localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    // Penyimpanan browser diblokir: tidak ada yang perlu dihapus
+  }
+}
+
 // Tempel token Sanctum (Bearer) di setiap request bila sudah login
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem(TOKEN_KEY)
+  const token = bacaToken()
   if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
@@ -25,16 +46,22 @@ api.interceptors.request.use((config) => {
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response?.status === 401) localStorage.removeItem(TOKEN_KEY)
+    if (error.response?.status === 401 && bacaToken()) {
+      hapusToken()
+      window.dispatchEvent(new Event(EVENT_SESI_HABIS))
+    }
     return Promise.reject(error)
   },
 )
 
 export const auth = {
-  simpanToken: (token) => localStorage.setItem(TOKEN_KEY, token),
-  hapusToken: () => localStorage.removeItem(TOKEN_KEY),
-  token: () => localStorage.getItem(TOKEN_KEY),
-  sudahLogin: () => Boolean(localStorage.getItem(TOKEN_KEY)),
+  simpanToken: (token, ingat = true) => {
+    hapusToken()
+    ;(ingat ? localStorage : sessionStorage).setItem(TOKEN_KEY, token)
+  },
+  hapusToken,
+  token: bacaToken,
+  sudahLogin: () => Boolean(bacaToken()),
 }
 
 /** Cek kesehatan core-service. Mengembalikan false bila service mati. */
@@ -57,5 +84,8 @@ export const assistant = {
 /** Pesan error yang ramah untuk ditampilkan di toast */
 export function pesanError(error) {
   if (!error.response) return 'Server tidak bisa dihubungi. Dalam keadaan darurat, telepon 119.'
+  // 422 Laravel: tampilkan pesan validasi pertama, lebih jelas daripada "The given data was invalid"
+  const galat = error.response.data?.errors
+  if (galat) return Object.values(galat)[0]?.[0] ?? 'Data belum lengkap.'
   return error.response.data?.message || 'Terjadi kesalahan. Coba lagi.'
 }

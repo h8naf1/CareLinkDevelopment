@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
 import { LOKASI_DEFAULT } from './fallbackData'
-import { useSimulasi } from './simulasi'
+import { useSesi } from './sesi'
 
 /**
  * Satu sumber lokasi untuk semua halaman, supaya browser tidak meminta izin berulang kali.
@@ -10,7 +10,7 @@ import { useSimulasi } from './simulasi'
 const LokasiContext = createContext(null)
 
 export function LokasiProvider({ children }) {
-  const { pengaturan } = useSimulasi()
+  const { pengaturan } = useSesi()
   const [posisi, setPosisi] = useState(null)
   const [status, setStatus] = useState('belum')
   const diizinkan = pengaturan.izinLokasi

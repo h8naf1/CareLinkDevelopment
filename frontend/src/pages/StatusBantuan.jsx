@@ -1,45 +1,72 @@
 import { useMemo, useState } from 'react'
 import { Link, Navigate } from 'react-router-dom'
+import { toast } from 'sonner'
 import { BriefcaseMedical, HeartPulse, Info, RadioTower } from 'lucide-react'
 import { HalamanDetail } from '../components/Layout.jsx'
 import MapRadar, { LabelPeta } from '../components/MapRadar.jsx'
 import Tahapan from '../components/Tahapan.jsx'
-import { Catatan, Dialog, LabelSimulasi, Tombol, Tombol119 } from '../components/ui.jsx'
+import { Catatan, Dialog, Tombol, Tombol119 } from '../components/ui.jsx'
+import { pesanError } from '../services/api'
 import { cariKondisi } from '../services/fallbackData'
-import { formatJam, formatJarak, geser, jarakKm, menitJalan } from '../services/geo'
-import { useLokasi } from '../services/lokasi.jsx'
-import { batalkanPermintaan, selesaikanPermintaan, ubahPermintaan, useSimulasi } from '../services/simulasi'
+import { formatJam, formatJarak, jarakKm, menitJalan } from '../services/geo'
+import { batalkanPermintaan, selesaikanPermintaan, useSesi } from '../services/sesi'
 
-const PENOLONG = 'Andi (contoh)'
 const ALASAN = ['sudah membaik', 'sudah ditolong orang sekitar', 'salah tekan']
 
-/** Desain 06 (menunggu respons) dan 07 (penolong menuju lokasi). */
+/**
+ * Desain 06 (menunggu respons) dan 07 (penolong menuju lokasi).
+ * Nama & posisi penolong diperbarui lewat Reverb (channel permintaan.{id}).
+ */
 export default function StatusBantuan() {
-  const { permintaan, pengaturan } = useSimulasi()
-  const { pusat, akurasi } = useLokasi(true)
+  const { siap, permintaan, pengaturan } = useSesi()
   const [dialog, setDialog] = useState(false)
+  const [memproses, setMemproses] = useState(false)
 
+  // Titik yang dikirim saat SOS, bukan GPS terbaru: itu yang dilihat penolong
+  const lat = permintaan?.lat
+  const lng = permintaan?.lng
+  const pusat = useMemo(() => ({ lat, lng }), [lat, lng])
   const menuju = permintaan?.status === 'menuju'
-  const posisiPenolong = useMemo(() => geser(pusat, -150, -200), [pusat])
-  const km = jarakKm(pusat, posisiPenolong)
+  const posisiPenolong = menuju ? permintaan.posisiPenolong : null
+  const namaPenolong = permintaan?.penolong
+  const km = posisiPenolong ? jarakKm(pusat, posisiPenolong) : null
   const penanda = useMemo(
-    () => (menuju ? [{ id: 'penolong', ...posisiPenolong, label: PENOLONG, jenis: 'penolong', tampilLabel: true }] : []),
-    [menuju, posisiPenolong],
+    () => (posisiPenolong ? [{ id: 'penolong', ...posisiPenolong, label: namaPenolong, jenis: 'penolong', tampilLabel: true }] : []),
+    [posisiPenolong, namaPenolong],
   )
-  const rute = useMemo(() => (menuju ? [[posisiPenolong.lat, posisiPenolong.lng], [pusat.lat, pusat.lng]] : null), [menuju, posisiPenolong, pusat])
+  const rute = useMemo(() => (posisiPenolong ? [[posisiPenolong.lat, posisiPenolong.lng], [pusat.lat, pusat.lng]] : null), [posisiPenolong, pusat])
 
   if (permintaan?.status === 'selesai') return <Navigate to="/darurat/selesai" replace />
   if (permintaan?.status === 'dibatalkan') return <Navigate to="/riwayat" replace />
-  if (!permintaan) return <Navigate to="/" replace />
+  if (!permintaan) return siap ? <Navigate to="/" replace /> : <p className="p-6 text-center text-redup">Memuat status bantuan</p>
 
   const kondisi = cariKondisi(permintaan.kondisi)
+  const tiba = permintaan.statusPenolong === 'tiba'
+
+  async function jalankan(aksi) {
+    setMemproses(true)
+    try {
+      await aksi()
+    } catch (error) {
+      toast.error(pesanError(error))
+    } finally {
+      setMemproses(false)
+    }
+  }
+
+  let infoPenolong = 'Menunggu ada yang merespons'
+  if (menuju) {
+    infoPenolong = tiba
+      ? `${permintaan.penolong} sudah tiba`
+      : [permintaan.penolong, km != null && formatJarak(km), km != null && `jalan kaki ${menitJalan(km)} menit`].filter(Boolean).join(' • ')
+  }
 
   return (
     <HalamanDetail
-      judul={menuju ? 'Penolong menuju lokasi' : 'Mencari penolong terdekat'}
+      judul={menuju ? (tiba ? 'Penolong sudah tiba' : 'Penolong menuju lokasi') : 'Mencari penolong terdekat'}
       aksi={
         <div className="space-y-3">
-          {menuju && <Tombol className="w-full" onClick={selesaikanPermintaan}>Saya sudah aman</Tombol>}
+          {menuju && <Tombol className="w-full" disabled={memproses} onClick={() => jalankan(selesaikanPermintaan)}>Saya sudah aman</Tombol>}
           <div className="grid grid-cols-2 gap-3">
             <Tombol119 ukuran="sedang" />
             <Tombol gaya="garis" ukuran="sedang" onClick={() => setDialog(true)}>Batalkan</Tombol>
@@ -47,25 +74,21 @@ export default function StatusBantuan() {
         </div>
       }
     >
-      <LabelSimulasi lanjut="Lanjutkan simulasi: ada penolong" onLanjut={menuju ? undefined : () => ubahPermintaan({ status: 'menuju', penolong: PENOLONG, direspons: Date.now() })}>
-        {menuju ? 'Andi adalah penolong contoh. Tidak ada orang yang sedang menuju lokasimu.' : 'Permintaan ini tidak terkirim ke siapa pun.'} Darurat sungguhan? Telepon 119.
-      </LabelSimulasi>
-
       <MapRadar pusat={pusat} radius={menuju ? null : pengaturan.radius} penanda={penanda} rute={rute} muat={menuju ? 'penanda' : 'radius'} labelPusat="Lokasi kamu" className="h-[clamp(220px,40dvh,280px)]">
-        {akurasi && <LabelPeta>GPS akurat ±{akurasi} m</LabelPeta>}
+        {menuju && !posisiPenolong && <LabelPeta>Menunggu posisi penolong</LabelPeta>}
       </MapRadar>
 
       <Tahapan
         tahap={[
           { judul: 'Permintaan dikirim', isi: `${formatJam(permintaan.dibuat)} • ${kondisi.ringkas}`, status: 'selesai' },
-          { judul: 'Penolong menuju lokasi', isi: menuju ? `${PENOLONG} • ${formatJarak(km)} • jalan kaki ${menitJalan(km)} menit` : 'Menunggu ada yang merespons', status: 'aktif' },
+          { judul: 'Penolong menuju lokasi', isi: infoPenolong, status: 'aktif' },
           { judul: 'Selesai', isi: 'Tandai saat kamu sudah aman', status: 'nanti' },
         ]}
       />
 
       {!menuju && (
         <Catatan warna="kuning" ikon={RadioTower} judul="Sinyal siaga">
-          Di tahap ini, penolong dalam radius {formatJarak(pengaturan.radius / 1000)} akan menerima notifikasi darurat.
+          Pengguna CareLink di sekitarmu yang sedang membuka aplikasi menerima notifikasi darurat. Tetap telepon 119 untuk kondisi berat.
         </Catatan>
       )}
 
@@ -76,7 +99,6 @@ export default function StatusBantuan() {
           <p className="font-semibold">{kondisi.ringkas}</p>
           {permintaan.catatan && <p className="text-sm break-words text-redup">{permintaan.catatan}</p>}
         </div>
-        <Tombol gaya="garis" ukuran="kecil" to="/darurat">Perbarui</Tombol>
       </div>
 
       <Catatan ikon={HeartPulse} judul="Instruksi sambil menunggu">
@@ -92,7 +114,7 @@ export default function StatusBantuan() {
         <p className="mt-2 text-redup">Pilih alasannya.</p>
         <div className="mt-4 space-y-2">
           {ALASAN.map((a) => (
-            <Tombol key={a} gaya="garis" ukuran="sedang" className="w-full" onClick={() => batalkanPermintaan(a)}>{a[0].toUpperCase() + a.slice(1)}</Tombol>
+            <Tombol key={a} gaya="garis" ukuran="sedang" className="w-full" disabled={memproses} onClick={() => jalankan(() => batalkanPermintaan(a))}>{a[0].toUpperCase() + a.slice(1)}</Tombol>
           ))}
           <Tombol ukuran="sedang" className="w-full" onClick={() => setDialog(false)}>Tetap minta bantuan</Tombol>
         </div>
