@@ -1,5 +1,6 @@
 import { Route, Routes } from 'react-router-dom'
 import Layout, { GulirKeAtas } from './components/Layout.jsx'
+import PendengarDarurat from './components/PendengarDarurat.jsx'
 import { LokasiProvider } from './services/lokasi.jsx'
 import Beranda from './pages/Beranda.jsx'
 import Peta from './pages/Peta.jsx'
@@ -29,6 +30,7 @@ export default function App() {
   return (
     <LokasiProvider>
       <GulirKeAtas />
+      <PendengarDarurat />
       <Routes>
         {/* Dengan navigasi bawah */}
         <Route element={<Layout />}>

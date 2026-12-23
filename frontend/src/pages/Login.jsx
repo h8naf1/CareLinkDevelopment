@@ -2,24 +2,32 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Info, Plus } from 'lucide-react'
-import { Catatan, Kolom, KolomSandi, LabelSimulasi, Tombol } from '../components/ui.jsx'
-import { masuk } from '../services/simulasi'
+import { Catatan, Kolom, KolomSandi, Tombol } from '../components/ui.jsx'
+import { pesanError } from '../services/api'
+import { masuk } from '../services/sesi'
 
-/**
- * Desain 01: Masuk (KB-01).
- * TODO (Sprint 1): ganti masuk() dengan POST /api/login -> { token, user }, simpan token
- * lewat auth.simpanToken() di services/api.js, lalu hapus <LabelSimulasi />.
- */
+/** Desain 01: Masuk (KB-01) lewat POST /api/login. */
 export default function Login() {
   const navigate = useNavigate()
   const [email, setEmail] = useState('')
+  const [sandi, setSandi] = useState('')
   const [ingat, setIngat] = useState(true)
+  const [memuat, setMemuat] = useState(false)
+  const [galat, setGalat] = useState('')
 
-  function kirim(e) {
+  async function kirim(e) {
     e.preventDefault()
-    masuk({ email: email.trim(), ingat })
-    toast.success('Berhasil masuk (simulasi)')
-    navigate('/')
+    setMemuat(true)
+    setGalat('')
+    try {
+      await masuk({ email: email.trim(), password: sandi, ingat })
+      toast.success('Berhasil masuk')
+      navigate('/')
+    } catch (error) {
+      setGalat(pesanError(error))
+    } finally {
+      setMemuat(false)
+    }
   }
 
   return (
@@ -32,11 +40,9 @@ export default function Login() {
         <p className="text-redup">Bantuan pertama dari orang di sekitarmu</p>
       </div>
 
-      <LabelSimulasi>Server akun belum ada, jadi kata sandi tidak diperiksa dan tidak disimpan. Jangan pakai kata sandi aslimu.</LabelSimulasi>
-
       <form onSubmit={kirim} className="space-y-5">
         <Kolom label="Email" id="email" type="email" required autoComplete="email" placeholder="nama@email.com" value={email} onChange={(e) => setEmail(e.target.value)} />
-        <KolomSandi id="sandi" required autoComplete="off" />
+        <KolomSandi id="sandi" required autoComplete="current-password" value={sandi} onChange={(e) => setSandi(e.target.value)} error={galat} />
         <div className="flex items-center justify-between gap-3">
           <label className="inline-flex min-h-11 cursor-pointer items-center gap-2">
             <input type="checkbox" checked={ingat} onChange={(e) => setIngat(e.target.checked)} className="size-5 accent-utama" />
@@ -44,7 +50,7 @@ export default function Login() {
           </label>
           <span className="text-right text-sm text-redup">Lupa kata sandi: segera hadir</span>
         </div>
-        <Tombol type="submit" className="w-full">Masuk ke Akun</Tombol>
+        <Tombol type="submit" className="w-full" disabled={memuat}>{memuat ? 'Memeriksa akun' : 'Masuk ke Akun'}</Tombol>
       </form>
 
       <div className="flex items-center gap-3 text-sm text-redup before:h-px before:flex-1 before:bg-garis after:h-px after:flex-1 after:bg-garis">atau masuk dengan</div>

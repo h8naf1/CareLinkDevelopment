@@ -2,10 +2,12 @@ import { HalamanDetail } from '../components/Layout.jsx'
 
 /** Isi halaman ini harus cocok dengan perilaku kode. Perbarui setiap ada API baru. */
 const ISI = [
-  ['Lokasi', 'Koordinatmu dikirim ke server CareLink untuk mencari fasilitas kesehatan, lalu diteruskan ke OpenStreetMap (Overpass). Saat kamu membuka detail fasilitas, koordinat juga dikirim ke layanan rute OSRM. Lokasi tidak dibagikan ke pengguna lain.'],
+  ['Lokasi', 'Koordinatmu dikirim ke server CareLink untuk mencari fasilitas kesehatan, lalu diteruskan ke OpenStreetMap (Overpass). Saat kamu membuka detail fasilitas, koordinat juga dikirim ke layanan rute OSRM.'],
+  ['Saat meminta bantuan', 'Lokasi dan jenis kondisimu dikirim ke semua pengguna CareLink yang sedang masuk, supaya yang terdekat bisa datang. Nama, nomor HP, catatan, dan info kesehatan yang kamu izinkan hanya terlihat oleh penolong yang menerima permintaanmu, selama permintaan masih aktif.'],
+  ['Saat membantu', 'Selama menuju lokasi, posisimu dikirim berkala ke orang yang kamu bantu.'],
   ['Pertanyaan ke AI', 'Pertanyaanmu dikirim ke server CareLink dan, bila AI aktif, ke penyedia AI. Panduan yang dihasilkan disimpan di server. Jangan menulis nama atau data pribadi korban.'],
-  ['Akun, profil kesehatan, dan riwayat', 'Untuk saat ini hanya tersimpan di browser ini dan tidak dikirim ke server. Semuanya terhapus saat kamu menekan Keluar.'],
-  ['Kata sandi', 'Halaman masuk masih simulasi. Kata sandi tidak disimpan dan tidak dikirim.'],
+  ['Akun dan profil kesehatan', 'Tersimpan di server CareLink. Kata sandi disimpan dalam bentuk hash, bukan teks asli.'],
+  ['Riwayat dan pengaturan radius', 'Hanya tersimpan di browser ini dan terhapus saat kamu menekan Keluar.'],
 ]
 
 export default function Privasi() {

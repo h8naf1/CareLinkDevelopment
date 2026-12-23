@@ -1,18 +1,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, Siren } from 'lucide-react'
+import { AlertTriangle, HandHeart, Siren } from 'lucide-react'
+import { toast } from 'sonner'
 import MapRadar, { LabelPeta } from '../components/MapRadar.jsx'
 import { Catatan, Saklar, Tombol } from '../components/ui.jsx'
-import { cekCoreService } from '../services/api'
+import { cekCoreService, pesanError } from '../services/api'
 import { useFaskes } from '../services/faskes'
 import { formatJarak } from '../services/geo'
 import { useLokasi } from '../services/lokasi.jsx'
-import { simpanPengaturan, useSimulasi } from '../services/simulasi'
+import { simpanPengaturan, useSesi } from '../services/sesi'
 
 /** Desain 04: Beranda, peta, dan tombol SOS. */
 export default function Beranda() {
   const navigate = useNavigate()
-  const { akun, pengaturan, permintaan } = useSimulasi()
+  const { akun, pengaturan, permintaan, bantuan, sekitar } = useSesi()
   const { pusat, status, diizinkan, minta } = useLokasi(true)
   const { memuat, daftar } = useFaskes(pusat)
   const [coreHidup, setCoreHidup] = useState(true)
@@ -27,6 +28,7 @@ export default function Beranda() {
   )
   const bukaFaskes = useCallback((p) => navigate(`/faskes/${p.id}`), [navigate])
   const bantuanAktif = permintaan?.status === 'mencari' || permintaan?.status === 'menuju'
+  const sedangMembantu = bantuan?.status === 'menuju' || bantuan?.status === 'sampai'
 
   return (
     <div className="space-y-4">
@@ -62,14 +64,21 @@ export default function Beranda() {
       <div className="rounded-xl border px-4 py-3">
         <Saklar
           judul="Tampilkan pin saya"
-          keterangan="Berlaku setelah fitur penolong aktif"
+          keterangan="Tampil sebagai area perkiraan, bukan titik persis"
           nilai={pengaturan.tampilkanPin}
-          onUbah={(tampilkanPin) => simpanPengaturan({ tampilkanPin })}
+          onUbah={(tampilkanPin) => simpanPengaturan({ tampilkanPin }).catch((e) => toast.error(pesanError(e)))}
         />
       </div>
 
+      {akun && (sedangMembantu || sekitar.length > 0) && (
+        <Tombol gaya="garis" to={sedangMembantu ? '/bantu/aktif' : '/bantu'} className="w-full">
+          <HandHeart size={22} aria-hidden="true" className="text-darurat" />
+          {sedangMembantu ? 'Lanjutkan membantu' : `${sekitar.length} orang butuh bantuan di sekitar`}
+        </Tombol>
+      )}
+
       <div className="pt-1">
-        <Tombol gaya="darurat" to={bantuanAktif ? '/darurat/status' : '/darurat'} className="w-full">
+        <Tombol gaya="darurat" to={bantuanAktif ? '/darurat/status' : akun ? '/darurat' : '/login'} className="w-full">
           <Siren size={22} aria-hidden="true" />
           {bantuanAktif ? 'Lihat status bantuan' : 'Saya butuh bantuan'}
         </Tombol>

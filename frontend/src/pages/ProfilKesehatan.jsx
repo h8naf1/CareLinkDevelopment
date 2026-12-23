@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
-import { useLocation, useNavigate } from 'react-router-dom'
+import { Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { toast } from 'sonner'
 import { Plus, X } from 'lucide-react'
 import { HalamanDetail } from '../components/Layout.jsx'
 import KartuMedis, { dataDibagikan } from '../components/KartuMedis.jsx'
-import { KELAS_INPUT, Kolom, LabelSimulasi, Saklar, Tombol } from '../components/ui.jsx'
-import { simpanProfil, useSimulasi } from '../services/simulasi'
+import { KELAS_INPUT, Kolom, Saklar, Tombol } from '../components/ui.jsx'
+import { pesanError } from '../services/api'
+import { simpanProfil, useSesi } from '../services/sesi'
 
 const GOLONGAN = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-']
 const BAGIKAN = [
@@ -23,25 +24,37 @@ const BAGIKAN = [
 export default function ProfilKesehatan() {
   const navigate = useNavigate()
   const { hash } = useLocation()
-  const { profil } = useSimulasi()
+  const { akun, siap, profil } = useSesi()
   const [form, setForm] = useState(profil)
+  const [menyimpan, setMenyimpan] = useState(false)
   const ubah = (kunci) => (e) => setForm({ ...form, [kunci]: e.target.value })
+
+  // Profil dari server datang setelah halaman terbuka (mis. langsung setelah login)
+  useEffect(() => setForm(profil), [profil])
 
   useEffect(() => {
     if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
   }, [hash])
 
-  function kirim(e) {
+  if (siap && !akun) return <Navigate to="/login" replace />
+
+  async function kirim(e) {
     e.preventDefault()
-    simpanProfil(form)
-    toast.success('Profil tersimpan di browser ini')
-    navigate('/profil')
+    setMenyimpan(true)
+    try {
+      await simpanProfil(form)
+      toast.success('Profil kesehatan tersimpan')
+      navigate('/profil')
+    } catch (error) {
+      toast.error(pesanError(error))
+    } finally {
+      setMenyimpan(false)
+    }
   }
 
   return (
     <HalamanDetail judul="Profil kesehatan" kembali="/profil">
       <p className="text-lg text-redup">Isi singkat saja. Kamu yang menentukan apa yang boleh dilihat penolong.</p>
-      <LabelSimulasi>Data ini hanya tersimpan di browser ini dan belum dibagikan ke siapa pun.</LabelSimulasi>
 
       <form onSubmit={kirim} className="space-y-6">
         <div className="grid grid-cols-2 gap-4">
@@ -89,7 +102,7 @@ export default function ProfilKesehatan() {
         />
 
         <div>
-          <Tombol type="submit" className="w-full">Simpan profil</Tombol>
+          <Tombol type="submit" className="w-full" disabled={menyimpan}>{menyimpan ? 'Menyimpan' : 'Simpan profil'}</Tombol>
           <p className="mt-3 text-center text-sm text-redup">Bisa diubah nanti di menu Profil</p>
         </div>
       </form>

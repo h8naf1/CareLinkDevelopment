@@ -1,37 +1,50 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
-import { Bandage, Droplet, Lock, TriangleAlert, Wind, Zap } from 'lucide-react'
+import { Navigate, useNavigate } from 'react-router-dom'
+import { toast } from 'sonner'
+import { Bandage, Droplet, Lock, MapPinOff, TriangleAlert, Wind, Zap } from 'lucide-react'
 import { HalamanDetail } from '../components/Layout.jsx'
-import { Catatan, Kolom, LabelSimulasi, Tombol, Tombol119 } from '../components/ui.jsx'
+import { Catatan, Kolom, Tombol, Tombol119 } from '../components/ui.jsx'
+import { pesanError } from '../services/api'
 import { KONDISI } from '../services/fallbackData'
-import { buatPermintaan, ubahPermintaan, useSimulasi } from '../services/simulasi'
+import { useLokasi } from '../services/lokasi.jsx'
+import { buatPermintaan, useSesi } from '../services/sesi'
 
 const IKON = { sesak_napas: Wind, alergi_berat: TriangleAlert, gula_darah_rendah: Droplet, kejang: Zap, lainnya: Bandage }
 
-/**
- * Desain 05: pilih kondisi darurat (KB-03).
- * TODO (Sprint 1, Aufaa & Dzakki): kirim permintaan ke core-service sesuai kontrak REST API.
- */
+/** Desain 05: pilih kondisi darurat lalu kirim SOS ke core-service (KB-03). */
 export default function Darurat() {
   const navigate = useNavigate()
-  const { permintaan } = useSimulasi()
-  // Permintaan masih berjalan -> halaman ini dipakai untuk memperbarui kondisinya (tombol "Perbarui")
-  const aktif = permintaan?.status === 'mencari' || permintaan?.status === 'menuju' ? permintaan : null
-  const [kondisi, setKondisi] = useState(aktif?.kondisi ?? KONDISI[0].id)
-  const [catatan, setCatatan] = useState(aktif?.catatan ?? '')
+  const { akun, siap, permintaan } = useSesi()
+  const { pusat, status, diizinkan, minta } = useLokasi(true)
+  const [kondisi, setKondisi] = useState(KONDISI[0].id)
+  const [catatan, setCatatan] = useState('')
+  const [mengirim, setMengirim] = useState(false)
 
-  function kirim(e) {
+  // Lokasi cadangan (Kampus UII) tidak boleh dikirim sebagai lokasi korban
+  const lokasiSiap = status === 'aktif'
+
+  if (siap && !akun) return <Navigate to="/login" replace />
+  if (permintaan?.status === 'mencari' || permintaan?.status === 'menuju') return <Navigate to="/darurat/status" replace />
+
+  async function kirim(e) {
     e.preventDefault()
-    const isi = { kondisi, catatan: catatan.trim() }
-    if (aktif) ubahPermintaan(isi)
-    else buatPermintaan(isi)
-    navigate('/darurat/status', { replace: true })
+    if (!lokasiSiap) {
+      toast.error('Lokasimu belum terbaca. Aktifkan lokasi atau telepon 119.')
+      return
+    }
+    setMengirim(true)
+    try {
+      await buatPermintaan({ kondisi, catatan: catatan.trim(), lat: pusat.lat, lng: pusat.lng })
+      navigate('/darurat/status', { replace: true })
+    } catch (error) {
+      toast.error(pesanError(error))
+    } finally {
+      setMengirim(false)
+    }
   }
 
   return (
-    <HalamanDetail judul={aktif ? 'Perbarui kondisi' : 'Minta bantuan'} kanan={<Tombol119 ringkas gaya="garisDarurat" ukuran="kecil" />}>
-      <LabelSimulasi>Belum ada penolong yang akan diberi tahu. Darurat sungguhan? Langsung telepon 119.</LabelSimulasi>
-
+    <HalamanDetail judul="Minta bantuan" kanan={<Tombol119 ringkas gaya="garisDarurat" ukuran="kecil" />}>
       <form onSubmit={kirim} className="space-y-6">
         <fieldset>
           <legend className="text-2xl font-bold">Apa yang kamu alami?</legend>
@@ -56,10 +69,21 @@ export default function Darurat() {
         </fieldset>
 
         <Kolom label="Catatan singkat (opsional)" id="catatan" maxLength={140} placeholder="Di depan perpustakaan, lantai 1" value={catatan} onChange={(e) => setCatatan(e.target.value)} />
+
+        {!lokasiSiap && (
+          <Catatan warna="kuning" ikon={MapPinOff} judul={status === 'mencari' ? 'Mencari lokasimu' : 'Lokasi belum aktif'}>
+            Penolong perlu lokasimu untuk datang.{' '}
+            {status !== 'mencari' && (diizinkan
+              ? <button type="button" onClick={minta} className="min-h-11 font-semibold underline">Coba lagi</button>
+              : 'Nyalakan izin lokasi di menu Profil.')}
+          </Catatan>
+        )}
         <Catatan ikon={Lock}>Penolong hanya melihat lokasi & info kesehatan yang kamu izinkan.</Catatan>
 
         <div className="space-y-3">
-          <Tombol type="submit" gaya="darurat" className="w-full">{aktif ? 'Simpan perubahan' : 'Aktifkan status bantuan'}</Tombol>
+          <Tombol type="submit" gaya="darurat" className="w-full" disabled={mengirim || !lokasiSiap}>
+            {mengirim ? 'Mengirim sinyal' : 'Aktifkan status bantuan'}
+          </Tombol>
           <Tombol119 gaya="garisDarurat" className="w-full" />
         </div>
       </form>

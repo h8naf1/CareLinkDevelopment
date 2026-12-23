@@ -1,18 +1,18 @@
 import { useState } from 'react'
 import { Lock } from 'lucide-react'
-import { Catatan, LabelSimulasi, Tombol } from '../components/ui.jsx'
+import { Catatan, Tombol } from '../components/ui.jsx'
 import { cariKondisi } from '../services/fallbackData'
 import { formatJam, formatTanggal } from '../services/geo'
-import { useSimulasi } from '../services/simulasi'
+import { useSesi } from '../services/sesi'
 
 const KOSONG = {
-  minta: { teks: 'Belum ada permintaan bantuan.', tombol: 'Coba alur minta bantuan', to: '/darurat' },
-  bantu: { teks: 'Kamu belum pernah membantu.', tombol: 'Coba alur penolong', to: '/bantu' },
+  minta: { teks: 'Belum ada permintaan bantuan.', tombol: 'Kembali ke Beranda', to: '/' },
+  bantu: { teks: 'Kamu belum pernah membantu.', tombol: 'Lihat permintaan di sekitar', to: '/bantu' },
 }
 
 /** Desain 17: Riwayat bantuan. */
 export default function Riwayat() {
-  const { riwayat } = useSimulasi()
+  const { riwayat } = useSesi()
   const [peran, setPeran] = useState('minta')
   const daftar = riwayat.filter((r) => r.peran === peran)
   const jumlah = (p) => riwayat.filter((r) => r.peran === p).length
@@ -20,7 +20,7 @@ export default function Riwayat() {
   return (
     <div className="space-y-4">
       <h1 className="text-2xl font-bold">Riwayat bantuan</h1>
-      <LabelSimulasi>Riwayat ini hanya mencatat percobaan di browser ini.</LabelSimulasi>
+      <p className="text-sm text-redup">Riwayat tersimpan di perangkat ini.</p>
 
       <div role="group" aria-label="Jenis riwayat" className="grid grid-cols-2 gap-1 rounded-xl border p-1">
         {[['minta', 'Saya minta'], ['bantu', 'Saya bantu']].map(([id, label]) => (
