@@ -17,6 +17,7 @@ class PermintaanBantuanController extends Controller
     /** Tombol SOS: membuat permintaan bantuan baru. */
     public function store(Request $request): JsonResponse
     {
+        // Kategori harus ada DAN aktif: kategori yang dinonaktifkan admin tidak bisa dipakai SOS baru.
         $data = $request->validate([
             'kategori_id' => ['required', 'integer', Rule::exists('kategori_darurat', 'id')->where('aktif', true)],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
@@ -37,7 +38,7 @@ class PermintaanBantuanController extends Controller
         $permintaan->save();
 
         // refresh: ambil status dan waktu_mulai yang diisi default database.
-        $permintaan->refresh()->load('kategori:id,nama_kategori,ikon');
+        $permintaan->refresh()->load(PermintaanBantuan::KATEGORI_RINGKAS);
 
         Siaran::kirim(new PermintaanDibuat($permintaan));
 
@@ -65,7 +66,7 @@ class PermintaanBantuanController extends Controller
         $dLng = $radius / (111320 * cos(deg2rad($lat)));
 
         $hasil = PermintaanBantuan::query()
-            ->with('kategori:id,nama_kategori,ikon')
+            ->with(PermintaanBantuan::KATEGORI_RINGKAS)
             ->whereIn('status', PermintaanBantuan::STATUS_AKTIF)
             ->where('user_id', '!=', $request->user()->id)
             ->whereBetween('latitude', [$lat - $dLat, $lat + $dLat])
@@ -122,13 +123,13 @@ class PermintaanBantuanController extends Controller
         $userId = $request->user()->id;
         $berakhir = ['selesai', 'dibatalkan'];
 
-        $minta = PermintaanBantuan::with('kategori:id,nama_kategori,ikon')
+        $minta = PermintaanBantuan::with(PermintaanBantuan::KATEGORI_RINGKAS)
             ->where('user_id', $userId)
             ->whereIn('status', $berakhir)
             ->get(['id', 'kategori_id', 'catatan_singkat', 'status', 'waktu_mulai', 'waktu_selesai'])
             ->map(fn (PermintaanBantuan $p) => [...$p->toArray(), 'peran' => 'minta']);
 
-        $bantu = PermintaanBantuan::with('kategori:id,nama_kategori,ikon')
+        $bantu = PermintaanBantuan::with(PermintaanBantuan::KATEGORI_RINGKAS)
             ->whereHas('respon', fn ($q) => $q->where('penolong_id', $userId))
             ->whereIn('status', $berakhir)
             ->get(['id', 'kategori_id', 'status', 'waktu_mulai', 'waktu_selesai'])
@@ -146,7 +147,7 @@ class PermintaanBantuanController extends Controller
     private function denganDetail(PermintaanBantuan $permintaan): PermintaanBantuan
     {
         return $permintaan->load([
-            'kategori:id,nama_kategori,ikon',
+            PermintaanBantuan::KATEGORI_RINGKAS,
             'respon.penolong:id,name',
         ]);
     }

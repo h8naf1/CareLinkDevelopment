@@ -39,11 +39,12 @@ class PermintaanDibuat implements ShouldBroadcastNow
     {
         $p = $this->permintaan;
         // Query terpisah (bukan load) supaya model milik controller tidak ikut berubah.
-        $kategori = $p->kategori()->first(['id', 'nama_kategori', 'ikon']);
+        $kategori = $p->kategori()->first(['id', 'kode', 'nama_kategori', 'ikon']);
 
         return [
             'id' => $p->id,
             'kategori' => [
+                'kode' => $kategori?->kode,
                 'nama_kategori' => $kategori?->nama_kategori,
                 'ikon' => $kategori?->ikon,
             ],
