@@ -28,6 +28,9 @@ class PermintaanBantuan extends Model
      */
     public const STATUS_AKTIF = ['diminta', 'penolong_menuju'];
 
+    /** Kolom kategori yang dikirim bersama permintaan (REST). Tambah kolom di sini saja. */
+    public const KATEGORI_RINGKAS = 'kategori:id,kode,nama_kategori,ikon';
+
     protected $table = 'permintaan_bantuan';
 
     // user_id dan status diisi server, bukan dari input.

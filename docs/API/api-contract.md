@@ -1,6 +1,6 @@
 # Kontrak API CareLink
 
-> Status: **DRAF v0.2** (10 Des 2026), disusun oleh System Architect.
+> Status: **DRAF v0.4** (23 Des 2026), disusun oleh System Architect.
 > Perlu review Aufaa (backend), Dzakki (frontend), dan Tahta (QA) lewat PR sebelum berlaku.
 > Sumber: kode core-service di branch `Aufa` (commit f240243) dan ai-faskes-service di repo.
 
@@ -31,7 +31,7 @@ Bagian bertanda 🔧 **belum ada di kode** dan diminta ke Aufaa. Daftarnya di ba
 | :--- | :--- |
 | Alamat dasar | `http://localhost:8080/api` (lokal), `https://<domain>/api` (server). Semua lewat api-gateway. |
 | Format | JSON. Frontend selalu mengirim header `Accept: application/json`. |
-| Login | Token Sanctum: header `Authorization: Bearer <token>`. Endpoint bertanda 🔒 wajib login. |
+| Login | Token Sanctum: header `Authorization: Bearer <token>`. Endpoint bertanda 🔒 wajib login; bertanda 🔒👑 khusus admin (`role` = `admin`). |
 | Bentuk sukses | **core-service: isi langsung, tanpa bungkus `data`.** ai-faskes-service: isi utama di dalam `data` (bagian 8). |
 | Bentuk error | `{ "message": "...", "errors": { "field": ["pesan"] } }` (`errors` hanya untuk 422). `message` berbahasa Indonesia dan bisa langsung ditampilkan. |
 | Nama field | `snake_case`, bahasa Indonesia mengikuti nama kolom tabel (kecuali `name`, `email`, `password` bawaan Laravel). |
@@ -118,15 +118,58 @@ Balasan **200**: objek user.
 
 ## 4. Kategori darurat (core-service)
 
+Setiap kategori punya tiga pengenal:
+
+| Pengenal | Contoh | Sifat | Dipakai untuk |
+| :--- | :--- | :--- | :--- |
+| `id` | `2` | Bisa berbeda antar database (laptop, server) | `kategori_id` saat membuat SOS |
+| `kode` | `sesak_napas` | **Tetap selamanya**, sama di semua sistem, tidak bisa diubah | Mencocokkan kategori di frontend dan `kategori_kondisi` di layanan AI |
+| `nama_kategori` | `Sesak Napas` | Untuk dibaca manusia, bisa diganti admin | Tampilan |
+
+Jangan mencocokkan kategori lewat `id` yang ditulis langsung di kode, atau lewat `nama_kategori`. Pakai `kode`.
+
+Kode resmi (sama dengan kunci `fallback_p3k.json` di ai-faskes-service):
+
+| id (seeder) | kode | nama_kategori |
+| :---: | :--- | :--- |
+| 1 | `pingsan` | Pingsan |
+| 2 | `sesak_napas` | Sesak Napas |
+| 3 | `kecelakaan_lalu_lintas` | Kecelakaan |
+| 4 | `kejang` | Kejang |
+| 5 | `perdarahan` | Perdarahan |
+| 6 | `luka_bakar` | Luka Bakar |
+| 7 | `lainnya` | Lainnya (layanan AI membalas panduan `umum`) |
+
 ### P1 · `GET /kategori-darurat`
-Tidak perlu login (dipakai juga di halaman darurat cadangan). Urut berdasarkan `id`.
+Tidak perlu login (dipakai juga di halaman darurat cadangan). Hanya kategori **aktif**, urut berdasarkan `id`.
 Balasan **200**:
 ```json
 [
-  { "id": 1, "nama_kategori": "Pingsan", "ikon": "ico_pingsan.svg", "deskripsi": "Penurunan kesadaran mendadak", "created_at": "...", "updated_at": "..." }
+  { "id": 1, "kode": "pingsan", "nama_kategori": "Pingsan", "ikon": "ico_pingsan.svg", "deskripsi": "Penurunan kesadaran mendadak",
+    "aktif": true, "created_at": "...", "updated_at": "..." }
 ]
 ```
-Isi dari seeder: 1 Pingsan, 2 Sesak Napas, 3 Kecelakaan, 4 Kejang, 5 Pendarahan, 6 Luka Bakar, 7 Lainnya.
+Kategori yang dinonaktifkan admin tidak muncul di sini, tapi SOS lama yang memakainya tetap tampil lengkap.
+
+### Admin: kelola kategori 🔒👑
+Hanya untuk user dengan `role` = `admin`. User biasa mendapat **403** `{ "message": "Hanya admin yang bisa!" }`, tamu mendapat **401**.
+Kategori **tidak bisa dihapus**, hanya dinonaktifkan, supaya riwayat SOS tetap utuh.
+
+#### `GET /admin/kategori-darurat` 🔒👑
+Semua kategori, **termasuk yang nonaktif**. Bentuk sama dengan `GET /kategori-darurat`.
+
+#### `POST /admin/kategori-darurat` 🔒👑
+Kirim:
+```json
+{ "kode": "gigitan_ular", "nama_kategori": "Gigitan Ular", "ikon": "ico_lainnya.svg", "deskripsi": "Gigitan ular berbisa" }
+```
+Aturan: `kode` wajib, unik, maks 50, hanya huruf kecil, angka, dan garis bawah di tengah (`gigitan_ular` boleh, `Gigitan Ular` dan `_ular` tidak); `nama_kategori` wajib, unik, maks 80; `ikon` opsional, maks 100; `deskripsi` opsional, maks 255.
+Balasan **201**: kategori baru, dengan `aktif: true`. Error **422** kalau aturan dilanggar.
+
+#### `PATCH /admin/kategori-darurat/{id}` 🔒👑
+Kirim kolom yang ingin diubah saja, misalnya `{ "aktif": false }` untuk menonaktifkan, atau `{ "nama_kategori": "Sesak Nafas" }`.
+Boleh diubah: `nama_kategori` (unik), `ikon`, `deskripsi`, `aktif` (boolean). **`kode` tidak bisa diubah**: kalau ikut dikirim, nilainya diabaikan.
+Balasan **200**: kategori setelah diubah. Error **404** kategori tidak ada; **422** aturan dilanggar.
 
 ---
 
@@ -143,17 +186,17 @@ Status `permintaan_bantuan.status`: `diminta` → `penolong_menuju` → `selesai
   "status": "diminta",
   "waktu_mulai": "2026-12-10T14:45:00.000000Z", "waktu_selesai": null,
   "created_at": "...", "updated_at": "...",
-  "kategori": { "id": 1, "nama_kategori": "Pingsan", "ikon": "ico_pingsan.svg" }
+  "kategori": { "id": 1, "kode": "pingsan", "nama_kategori": "Pingsan", "ikon": "ico_pingsan.svg" }
 }
 ```
-`kategori` ikut di balasan buat SOS dan detail, tapi **tidak** di balasan batal dan selesai.
+`kategori` (berisi `id`, `kode`, `nama_kategori`, `ikon`) ikut di balasan buat SOS, detail, `/sekitar`, dan `/riwayat`, tapi **tidak** di balasan batal dan selesai.
 
 ### P1 · `POST /permintaan` 🔒 (tombol SOS)
 Kirim:
 ```json
 { "kategori_id": 1, "latitude": -7.6870, "longitude": 110.4120, "catatan_singkat": "Pingsan di depan gedung FTI" }
 ```
-Aturan: `kategori_id` wajib dan ada di tabel; `latitude`/`longitude` wajib; `catatan_singkat` opsional, maks 500 karakter.
+Aturan: `kategori_id` wajib, ada di tabel, dan kategorinya **aktif** (kategori nonaktif dibalas **422** "Kategori darurat yang dipilih tidak tersedia."); `latitude`/`longitude` wajib; `catatan_singkat` opsional, maks 500 karakter.
 Balasan **201**: `<PermintaanBantuan>`
 Error **409**: `{ "message": "Anda masih memiliki permintaan bantuan yang aktif." }` (satu user hanya boleh punya 1 permintaan aktif).
 Efek samping: event `permintaan.dibuat`. Kalau Reverb mati, SOS tetap tersimpan dan balasan tetap 201.
@@ -163,6 +206,22 @@ Permintaan aktif milik user yang login (untuk memulihkan layar setelah refresh).
 Balasan **200**: sama dengan `GET /permintaan/{id}`.
 Error **404**: `{ "message": "Tidak ada permintaan aktif." }`. Ini kondisi normal, jangan ditampilkan sebagai error.
 
+### P1 · `GET /permintaan/riwayat` 🔒
+Riwayat SOS yang sudah berakhir (`selesai` atau `dibatalkan`), sebagai korban dan sebagai penolong. Urut terbaru (`waktu_mulai`), maks 50. Tanpa parameter.
+Balasan **200** (array kosong `[]` kalau belum ada riwayat):
+```json
+[
+  { "id": 6, "kategori_id": 2, "catatan_singkat": "Sesak napas setelah lari", "status": "dibatalkan",
+    "waktu_mulai": "2026-12-07T00:45:00.000000Z", "waktu_selesai": "2026-12-20T08:59:51.000000Z",
+    "kategori": { "id": 2, "kode": "sesak_napas", "nama_kategori": "Sesak Napas", "ikon": "ico_sesak.svg" }, "peran": "minta" },
+  { "id": 2, "kategori_id": 2, "status": "selesai",
+    "waktu_mulai": "2026-12-02T07:10:00.000000Z", "waktu_selesai": "2026-12-02T07:30:00.000000Z",
+    "kategori": { "id": 2, "kode": "sesak_napas", "nama_kategori": "Sesak Napas", "ikon": "ico_sesak.svg" }, "peran": "bantu" }
+]
+```
+`peran`: `minta` (user sebagai korban) atau `bantu` (user sebagai penolong). Untuk `bantu`, `catatan_singkat` dan identitas korban sengaja tidak dikirim, sama dengan aturan `profil-korban`.
+Catatan frontend: `Riwayat.jsx` sekarang memakai field `kondisi`, `dibuat`, `selesai`, `catatan`. Petakan dari `kategori.kode` (atau `kategori.nama_kategori` untuk teks tampilan), `waktu_mulai`, `waktu_selesai`, `catatan_singkat`.
+
 ### P1 · `GET /permintaan/sekitar?lat=-7.6881&lng=110.4142&radius=2000` 🔒
 Untuk calon penolong: permintaan aktif dalam radius, urut terdekat, maks 50, tanpa permintaan milik sendiri.
 `lat` dan `lng` wajib. `radius` dalam meter, opsional, default **5000**, maks 20000. Frontend mengirim radius dari pengaturan user.
@@ -171,7 +230,7 @@ Balasan **200**:
 [
   { "id": 12, "kategori_id": 1, "latitude": -7.687, "longitude": 110.412, "status": "diminta",
     "waktu_mulai": "2026-12-10T14:45:00.000000Z", "jarak_meter": 274.7528,
-    "kategori": { "id": 1, "nama_kategori": "Pingsan", "ikon": "ico_pingsan.svg" } }
+    "kategori": { "id": 1, "kode": "pingsan", "nama_kategori": "Pingsan", "ikon": "ico_pingsan.svg" } }
 ]
 ```
 Nama, telepon, dan catatan korban sengaja tidak dikirim. `jarak_meter` berupa desimal, dibulatkan di frontend.
@@ -278,6 +337,7 @@ Endpoint ini **sudah dibuat** di `services/ai-faskes-service/index.php`; kontrak
 
 ### P1 · `POST /assistant/guidance`
 Kirim: `{ "id_permintaan": 12, "kategori_kondisi": "pingsan", "deskripsi": "tidak sadar 2 menit" }`
+Isi `kategori_kondisi` dengan `kategori.kode` dari core-service (Bagian 4); kodenya sudah sama dengan kunci `fallback_p3k.json`.
 (`id_permintaan` wajib bilangan bulat positif; `kategori_kondisi` wajib, maks 100; `deskripsi` opsional, dipotong 500.)
 Balasan **200**:
 ```json
@@ -304,7 +364,7 @@ Nama event didengarkan dengan titik di depan, mis. `.listen('.permintaan.dibuat'
 
 | Channel | Siapa boleh | Event | Isi (payload) | Kapan |
 | :--- | :--- | :--- | :--- | :--- |
-| `darurat` (🔧 A1: privat) | semua user yang login | `permintaan.dibuat` | `{ id, kategori: { nama_kategori, ikon }, latitude, longitude, status, waktu_mulai }` | SOS baru |
+| `darurat` (🔧 A1: privat) | semua user yang login | `permintaan.dibuat` | `{ id, kategori: { kode, nama_kategori, ikon }, latitude, longitude, status, waktu_mulai }` | SOS baru |
 | `darurat` (🔧 A1: privat) | sama | `permintaan.status` | `{ id, status, waktu_selesai }` | Status jadi `penolong_menuju`, `selesai`, atau `dibatalkan` |
 | `permintaan.{id}` (privat) | korban + penolong yang merespons | `permintaan.status` | sama seperti di atas | sama |
 | `permintaan.{id}` (privat) | sama | `respon.diperbarui` | `{ id, penolong: { id, name }, latitude_penolong, longitude_penolong, status_respon }` | Penolong baru merespons, atau lokasi/statusnya berubah |
@@ -320,7 +380,7 @@ Nama event didengarkan dengan titik di depan, mis. `.listen('.permintaan.dibuat'
 ## 10. Hal yang perlu diputuskan tim (dibahas di PR)
 
 1. **Isian `no_telepon` di `Register.jsx`.** Backend mewajibkannya, tapi form belum punya isian ini. Usul: tambah di form.
-2. **Nama kategori untuk panduan AI.** `fallback_p3k.json` mencocokkan nama secara persis, dan yang tidak cocok dibalas panduan "umum". Nama di tabel yang tidak cocok walaupun sudah huruf kecil: `Sesak Napas` (`sesak_napas`), `Luka Bakar` (`luka_bakar`), `Pendarahan` (`perdarahan`), `Kecelakaan` (`kecelakaan_lalu_lintas`). Perlu satu daftar nama yang sama.
+2. ~~**Nama kategori untuk panduan AI.**~~ Diputuskan di v0.4: kolom `kode` yang mengikuti `fallback_p3k.json` (Bagian 4). Yang masih terbuka: tombol SOS frontend punya **alergi berat** dan **gula darah rendah**, tapi keduanya belum ada di database maupun di layanan AI (sekarang dikirim sebagai `lainnya`). Dijadikan kategori resmi atau tidak? Kalau ya, isi panduan P3K-nya perlu dicek dulu.
 3. **Siapa boleh menekan selesai (A2).** Kalau ada beberapa penolong, apakah satu penolong cukup untuk menutup SOS, atau harus yang statusnya sudah `tiba`?
 4. **Interval update lokasi penolong**: 10 detik cukup?
 5. **Web push** (`users.push_subscription`) masuk P3, atau dibuang saja untuk expo?
@@ -332,5 +392,7 @@ Nama event didengarkan dengan titik di depan, mis. `.listen('.permintaan.dibuat'
 
 | Versi | Perubahan |
 | :--- | :--- |
+| v0.4 | Kategori: kolom `kode` (tetap, mengikuti `fallback_p3k.json`) dan `aktif`; publik hanya melihat kategori aktif; SOS menolak kategori nonaktif; endpoint admin `GET`/`POST`/`PATCH /admin/kategori-darurat`; `kategori.kode` ikut di balasan SOS dan event `permintaan.dibuat`; "Pendarahan" menjadi "Perdarahan". |
+| v0.3 | Endpoint baru `GET /permintaan/riwayat` (riwayat SOS sebagai korban dan penolong). |
 | v0.2 | Mengikuti kode core-service Aufaa: tanpa bungkus `data`, alamat `/permintaan` dan `/me`, event `respon.diperbarui`, lokasi lewat query. Menambah permintaan perubahan A1 sampai A6. |
 | v0.1 | Draf awal. |

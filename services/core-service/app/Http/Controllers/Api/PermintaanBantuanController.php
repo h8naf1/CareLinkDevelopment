@@ -10,14 +10,16 @@ use App\Support\Siaran;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PermintaanBantuanController extends Controller
 {
     /** Tombol SOS: membuat permintaan bantuan baru. */
     public function store(Request $request): JsonResponse
     {
+        // Kategori harus ada DAN aktif: kategori yang dinonaktifkan admin tidak bisa dipakai SOS baru.
         $data = $request->validate([
-            'kategori_id' => ['required', 'integer', 'exists:kategori_darurat,id'],
+            'kategori_id' => ['required', 'integer', Rule::exists('kategori_darurat', 'id')->where('aktif', true)],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'catatan_singkat' => ['nullable', 'string', 'max:500'],
@@ -36,7 +38,7 @@ class PermintaanBantuanController extends Controller
         $permintaan->save();
 
         // refresh: ambil status dan waktu_mulai yang diisi default database.
-        $permintaan->refresh()->load('kategori:id,nama_kategori,ikon');
+        $permintaan->refresh()->load(PermintaanBantuan::KATEGORI_RINGKAS);
 
         Siaran::kirim(new PermintaanDibuat($permintaan));
 
@@ -64,7 +66,7 @@ class PermintaanBantuanController extends Controller
         $dLng = $radius / (111320 * cos(deg2rad($lat)));
 
         $hasil = PermintaanBantuan::query()
-            ->with('kategori:id,nama_kategori,ikon')
+            ->with(PermintaanBantuan::KATEGORI_RINGKAS)
             ->whereIn('status', PermintaanBantuan::STATUS_AKTIF)
             ->where('user_id', '!=', $request->user()->id)
             ->whereBetween('latitude', [$lat - $dLat, $lat + $dLat])
@@ -111,11 +113,41 @@ class PermintaanBantuanController extends Controller
         return response()->json($this->denganDetail($permintaan));
     }
 
+    /**
+     * Riwayat SOS yang sudah berakhir, sebagai korban ("minta") dan sebagai penolong ("bantu").
+     * Untuk peran "bantu", catatan dan identitas korban sengaja tidak dikirim:
+     * akses penolong ke data korban berakhir saat permintaannya berakhir.
+     */
+    public function riwayat(Request $request): JsonResponse
+    {
+        $userId = $request->user()->id;
+        $berakhir = ['selesai', 'dibatalkan'];
+
+        $minta = PermintaanBantuan::with(PermintaanBantuan::KATEGORI_RINGKAS)
+            ->where('user_id', $userId)
+            ->whereIn('status', $berakhir)
+            ->get(['id', 'kategori_id', 'catatan_singkat', 'status', 'waktu_mulai', 'waktu_selesai'])
+            ->map(fn (PermintaanBantuan $p) => [...$p->toArray(), 'peran' => 'minta']);
+
+        $bantu = PermintaanBantuan::with(PermintaanBantuan::KATEGORI_RINGKAS)
+            ->whereHas('respon', fn ($q) => $q->where('penolong_id', $userId))
+            ->whereIn('status', $berakhir)
+            ->get(['id', 'kategori_id', 'status', 'waktu_mulai', 'waktu_selesai'])
+            ->map(fn (PermintaanBantuan $p) => [...$p->toArray(), 'peran' => 'bantu']);
+
+        $riwayat = $minta->concat($bantu)
+            ->sortByDesc('waktu_mulai')
+            ->take(50)
+            ->values();
+
+        return response()->json($riwayat);
+    }
+
     /** Bentuk balasan detail yang sama untuk show dan aktif. */
     private function denganDetail(PermintaanBantuan $permintaan): PermintaanBantuan
     {
         return $permintaan->load([
-            'kategori:id,nama_kategori,ikon',
+            PermintaanBantuan::KATEGORI_RINGKAS,
             'respon.penolong:id,name',
         ]);
     }

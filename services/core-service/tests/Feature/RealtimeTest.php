@@ -53,7 +53,7 @@ test('isi PermintaanDibuat tidak memuat data pribadi korban', function () {
     expect($isi)->toHaveKeys(['id', 'kategori', 'latitude', 'longitude', 'status', 'waktu_mulai'])
         ->not->toHaveKey('user_id')
         ->not->toHaveKey('catatan_singkat')
-        ->and($isi['kategori'])->toBe(['nama_kategori' => 'Pingsan', 'ikon' => 'ico_pingsan.svg'])
+        ->and($isi['kategori'])->toBe(['kode' => 'pingsan', 'nama_kategori' => 'Pingsan', 'ikon' => 'ico_pingsan.svg'])
         ->and(json_encode($isi))->not->toContain('Tahta')->not->toContain('0812000005')->not->toContain('RAHASIA');
 });
 
