@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Api\Admin\KategoriDaruratController as AdminKategoriDaruratController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\KategoriDaruratController;
 use App\Http\Controllers\Api\KontakDaruratController;
@@ -36,5 +37,11 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/permintaan/{id}/selesai', [PermintaanBantuanController::class, 'selesai'])->whereNumber('id');
     Route::post('/permintaan/{id}/respon', [ResponPenolongController::class, 'store'])->whereNumber('id')->middleware('throttle:penolong');
     Route::get('/permintaan/{id}/profil-korban', [PermintaanBantuanController::class, 'profilKorban'])->whereNumber('id');
+    // Panel admin: setiap rute di dalam grup ini otomatis dijaga middleware "admin".
     Route::patch('/respon/{id}', [ResponPenolongController::class, 'update'])->whereNumber('id')->middleware('throttle:penolong');
+    Route::middleware('admin')->prefix('admin')->group(function () {
+        Route::get('/kategori-darurat', [AdminKategoriDaruratController::class, 'index']);
+        Route::post('/kategori-darurat', [AdminKategoriDaruratController::class, 'store']);
+        Route::patch('/kategori-darurat/{id}', [AdminKategoriDaruratController::class, 'update'])->whereNumber('id');
+    });
 });

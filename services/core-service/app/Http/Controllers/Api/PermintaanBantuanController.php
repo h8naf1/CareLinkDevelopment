@@ -10,6 +10,7 @@ use App\Support\Siaran;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 
 class PermintaanBantuanController extends Controller
 {
@@ -17,7 +18,7 @@ class PermintaanBantuanController extends Controller
     public function store(Request $request): JsonResponse
     {
         $data = $request->validate([
-            'kategori_id' => ['required', 'integer', 'exists:kategori_darurat,id'],
+            'kategori_id' => ['required', 'integer', Rule::exists('kategori_darurat', 'id')->where('aktif', true)],
             'latitude' => ['required', 'numeric', 'between:-90,90'],
             'longitude' => ['required', 'numeric', 'between:-180,180'],
             'catatan_singkat' => ['nullable', 'string', 'max:500'],

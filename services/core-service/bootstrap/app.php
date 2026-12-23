@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\PastikanAdmin;
 use Illuminate\Auth\AuthenticationException;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         // Semua request datang lewat Nginx api-gateway & Cloudflare Tunnel
         $middleware->trustProxies(at: '*');
+        $middleware->alias(['admin' => PastikanAdmin::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // Error di /api/* selalu dikembalikan sebagai JSON
